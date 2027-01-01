@@ -1,0 +1,4438 @@
+{
+ "source": "https://archive.org/details/alice_wonderland_0711_librivox",
+ "recording": "LibriVox, Alice’s Adventures in Wonderland, Chapter 1 (public domain)",
+ "audio": "alice_chapter1.mp3",
+ "originalStart": 13.37,
+ "duration": 262.609,
+ "alignment": "faster-whisper small.en word timestamps aligned to displayed text",
+ "words": [
+  {
+   "index": 0,
+   "word": "CHAPTER",
+   "start": 0.25,
+   "end": 0.85
+  },
+  {
+   "index": 1,
+   "word": "I",
+   "start": 0.85,
+   "end": 1.23
+  },
+  {
+   "index": 2,
+   "word": "Down",
+   "start": 1.79,
+   "end": 1.91
+  },
+  {
+   "index": 3,
+   "word": "the",
+   "start": 1.91,
+   "end": 2.17
+  },
+  {
+   "index": 4,
+   "word": "Rabbit-Hole",
+   "start": 2.17,
+   "end": 2.75
+  },
+  {
+   "index": 5,
+   "word": "Alice",
+   "start": 3.71,
+   "end": 4.31
+  },
+  {
+   "index": 6,
+   "word": "was",
+   "start": 4.31,
+   "end": 4.91
+  },
+  {
+   "index": 7,
+   "word": "beginning",
+   "start": 4.91,
+   "end": 5.29
+  },
+  {
+   "index": 8,
+   "word": "to",
+   "start": 5.29,
+   "end": 5.61
+  },
+  {
+   "index": 9,
+   "word": "get",
+   "start": 5.61,
+   "end": 5.81
+  },
+  {
+   "index": 10,
+   "word": "very",
+   "start": 5.81,
+   "end": 6.21
+  },
+  {
+   "index": 11,
+   "word": "tired",
+   "start": 6.21,
+   "end": 6.75
+  },
+  {
+   "index": 12,
+   "word": "of",
+   "start": 6.75,
+   "end": 7.03
+  },
+  {
+   "index": 13,
+   "word": "sitting",
+   "start": 7.03,
+   "end": 7.31
+  },
+  {
+   "index": 14,
+   "word": "by",
+   "start": 7.31,
+   "end": 7.71
+  },
+  {
+   "index": 15,
+   "word": "her",
+   "start": 7.71,
+   "end": 7.91
+  },
+  {
+   "index": 16,
+   "word": "sister",
+   "start": 7.91,
+   "end": 8.31
+  },
+  {
+   "index": 17,
+   "word": "on",
+   "start": 8.31,
+   "end": 8.67
+  },
+  {
+   "index": 18,
+   "word": "the",
+   "start": 8.67,
+   "end": 8.85
+  },
+  {
+   "index": 19,
+   "word": "bank,",
+   "start": 8.85,
+   "end": 9.03
+  },
+  {
+   "index": 20,
+   "word": "and",
+   "start": 9.45,
+   "end": 9.59
+  },
+  {
+   "index": 21,
+   "word": "of",
+   "start": 9.59,
+   "end": 9.71
+  },
+  {
+   "index": 22,
+   "word": "having",
+   "start": 9.71,
+   "end": 10.01
+  },
+  {
+   "index": 23,
+   "word": "nothing",
+   "start": 10.01,
+   "end": 10.31
+  },
+  {
+   "index": 24,
+   "word": "to",
+   "start": 10.31,
+   "end": 10.65
+  },
+  {
+   "index": 25,
+   "word": "do:",
+   "start": 10.65,
+   "end": 11.03
+  },
+  {
+   "index": 26,
+   "word": "once",
+   "start": 11.63,
+   "end": 11.81
+  },
+  {
+   "index": 27,
+   "word": "or",
+   "start": 11.81,
+   "end": 11.97
+  },
+  {
+   "index": 28,
+   "word": "twice",
+   "start": 11.97,
+   "end": 12.29
+  },
+  {
+   "index": 29,
+   "word": "she",
+   "start": 12.29,
+   "end": 12.83
+  },
+  {
+   "index": 30,
+   "word": "had",
+   "start": 12.83,
+   "end": 12.99
+  },
+  {
+   "index": 31,
+   "word": "peeped",
+   "start": 12.99,
+   "end": 13.31
+  },
+  {
+   "index": 32,
+   "word": "into",
+   "start": 13.31,
+   "end": 13.49
+  },
+  {
+   "index": 33,
+   "word": "the",
+   "start": 13.49,
+   "end": 13.63
+  },
+  {
+   "index": 34,
+   "word": "book",
+   "start": 13.63,
+   "end": 13.77
+  },
+  {
+   "index": 35,
+   "word": "her",
+   "start": 13.77,
+   "end": 13.99
+  },
+  {
+   "index": 36,
+   "word": "sister",
+   "start": 13.99,
+   "end": 14.25
+  },
+  {
+   "index": 37,
+   "word": "was",
+   "start": 14.25,
+   "end": 14.47
+  },
+  {
+   "index": 38,
+   "word": "reading,",
+   "start": 14.47,
+   "end": 14.77
+  },
+  {
+   "index": 39,
+   "word": "but",
+   "start": 15.05,
+   "end": 15.31
+  },
+  {
+   "index": 40,
+   "word": "it",
+   "start": 15.31,
+   "end": 15.49
+  },
+  {
+   "index": 41,
+   "word": "had",
+   "start": 15.97,
+   "end": 16.09
+  },
+  {
+   "index": 42,
+   "word": "no",
+   "start": 16.09,
+   "end": 16.29
+  },
+  {
+   "index": 43,
+   "word": "pictures",
+   "start": 16.29,
+   "end": 16.65
+  },
+  {
+   "index": 44,
+   "word": "or",
+   "start": 16.65,
+   "end": 16.93
+  },
+  {
+   "index": 45,
+   "word": "conversations",
+   "start": 16.93,
+   "end": 17.49
+  },
+  {
+   "index": 46,
+   "word": "in",
+   "start": 17.49,
+   "end": 17.87
+  },
+  {
+   "index": 47,
+   "word": "it,",
+   "start": 17.87,
+   "end": 18.19
+  },
+  {
+   "index": 48,
+   "word": "“and",
+   "start": 18.19,
+   "end": 18.81
+  },
+  {
+   "index": 49,
+   "word": "what",
+   "start": 18.81,
+   "end": 19.05
+  },
+  {
+   "index": 50,
+   "word": "is",
+   "start": 19.05,
+   "end": 19.27
+  },
+  {
+   "index": 51,
+   "word": "the",
+   "start": 19.27,
+   "end": 19.51
+  },
+  {
+   "index": 52,
+   "word": "use",
+   "start": 19.51,
+   "end": 19.77
+  },
+  {
+   "index": 53,
+   "word": "of",
+   "start": 19.77,
+   "end": 20.01
+  },
+  {
+   "index": 54,
+   "word": "a",
+   "start": 20.01,
+   "end": 20.17
+  },
+  {
+   "index": 55,
+   "word": "book,”",
+   "start": 20.17,
+   "end": 20.59
+  },
+  {
+   "index": 56,
+   "word": "thought",
+   "start": 20.89,
+   "end": 21.11
+  },
+  {
+   "index": 57,
+   "word": "Alice",
+   "start": 21.11,
+   "end": 21.59
+  },
+  {
+   "index": 58,
+   "word": "“without",
+   "start": 22.03,
+   "end": 22.23
+  },
+  {
+   "index": 59,
+   "word": "pictures",
+   "start": 22.23,
+   "end": 22.77
+  },
+  {
+   "index": 60,
+   "word": "or",
+   "start": 22.77,
+   "end": 23.05
+  },
+  {
+   "index": 61,
+   "word": "conversations?”",
+   "start": 23.05,
+   "end": 23.67
+  },
+  {
+   "index": 62,
+   "word": "So",
+   "start": 24.93,
+   "end": 25.23
+  },
+  {
+   "index": 63,
+   "word": "she",
+   "start": 25.23,
+   "end": 25.55
+  },
+  {
+   "index": 64,
+   "word": "was",
+   "start": 25.55,
+   "end": 25.75
+  },
+  {
+   "index": 65,
+   "word": "considering",
+   "start": 25.75,
+   "end": 26.35
+  },
+  {
+   "index": 66,
+   "word": "in",
+   "start": 26.35,
+   "end": 26.67
+  },
+  {
+   "index": 67,
+   "word": "her",
+   "start": 26.67,
+   "end": 26.89
+  },
+  {
+   "index": 68,
+   "word": "own",
+   "start": 26.89,
+   "end": 27.11
+  },
+  {
+   "index": 69,
+   "word": "mind",
+   "start": 27.11,
+   "end": 27.53
+  },
+  {
+   "index": 70,
+   "word": "(as",
+   "start": 27.91,
+   "end": 28.31
+  },
+  {
+   "index": 71,
+   "word": "well",
+   "start": 28.31,
+   "end": 28.57
+  },
+  {
+   "index": 72,
+   "word": "as",
+   "start": 28.57,
+   "end": 28.79
+  },
+  {
+   "index": 73,
+   "word": "she",
+   "start": 28.79,
+   "end": 28.93
+  },
+  {
+   "index": 74,
+   "word": "could,",
+   "start": 28.93,
+   "end": 29.21
+  },
+  {
+   "index": 75,
+   "word": "for",
+   "start": 29.35,
+   "end": 29.53
+  },
+  {
+   "index": 76,
+   "word": "the",
+   "start": 29.53,
+   "end": 29.71
+  },
+  {
+   "index": 77,
+   "word": "hot",
+   "start": 29.71,
+   "end": 29.95
+  },
+  {
+   "index": 78,
+   "word": "day",
+   "start": 29.95,
+   "end": 30.29
+  },
+  {
+   "index": 79,
+   "word": "made",
+   "start": 30.29,
+   "end": 30.55
+  },
+  {
+   "index": 80,
+   "word": "her",
+   "start": 30.55,
+   "end": 30.81
+  },
+  {
+   "index": 81,
+   "word": "feel",
+   "start": 30.81,
+   "end": 31.09
+  },
+  {
+   "index": 82,
+   "word": "very",
+   "start": 31.09,
+   "end": 31.59
+  },
+  {
+   "index": 83,
+   "word": "sleepy",
+   "start": 31.59,
+   "end": 32.03
+  },
+  {
+   "index": 84,
+   "word": "and",
+   "start": 32.03,
+   "end": 32.39
+  },
+  {
+   "index": 85,
+   "word": "stupid),",
+   "start": 32.39,
+   "end": 32.83
+  },
+  {
+   "index": 86,
+   "word": "whether",
+   "start": 33.29,
+   "end": 33.73
+  },
+  {
+   "index": 87,
+   "word": "the",
+   "start": 33.73,
+   "end": 34.21
+  },
+  {
+   "index": 88,
+   "word": "pleasure",
+   "start": 34.21,
+   "end": 34.49
+  },
+  {
+   "index": 89,
+   "word": "of",
+   "start": 34.49,
+   "end": 34.77
+  },
+  {
+   "index": 90,
+   "word": "making",
+   "start": 34.77,
+   "end": 35.07
+  },
+  {
+   "index": 91,
+   "word": "a",
+   "start": 35.07,
+   "end": 35.45
+  },
+  {
+   "index": 92,
+   "word": "daisy-chain",
+   "start": 35.45,
+   "end": 36.23
+  },
+  {
+   "index": 93,
+   "word": "would",
+   "start": 36.23,
+   "end": 36.79
+  },
+  {
+   "index": 94,
+   "word": "be",
+   "start": 36.79,
+   "end": 36.97
+  },
+  {
+   "index": 95,
+   "word": "worth",
+   "start": 36.97,
+   "end": 37.15
+  },
+  {
+   "index": 96,
+   "word": "the",
+   "start": 37.15,
+   "end": 37.37
+  },
+  {
+   "index": 97,
+   "word": "trouble",
+   "start": 37.37,
+   "end": 37.59
+  },
+  {
+   "index": 98,
+   "word": "of",
+   "start": 37.59,
+   "end": 37.81
+  },
+  {
+   "index": 99,
+   "word": "getting",
+   "start": 37.81,
+   "end": 37.99
+  },
+  {
+   "index": 100,
+   "word": "up",
+   "start": 37.99,
+   "end": 38.29
+  },
+  {
+   "index": 101,
+   "word": "and",
+   "start": 38.29,
+   "end": 38.47
+  },
+  {
+   "index": 102,
+   "word": "picking",
+   "start": 38.47,
+   "end": 38.71
+  },
+  {
+   "index": 103,
+   "word": "the",
+   "start": 38.71,
+   "end": 38.95
+  },
+  {
+   "index": 104,
+   "word": "daisies,",
+   "start": 38.95,
+   "end": 39.45
+  },
+  {
+   "index": 105,
+   "word": "when",
+   "start": 39.93,
+   "end": 40.19
+  },
+  {
+   "index": 106,
+   "word": "suddenly",
+   "start": 40.19,
+   "end": 40.61
+  },
+  {
+   "index": 107,
+   "word": "a",
+   "start": 40.61,
+   "end": 41.09
+  },
+  {
+   "index": 108,
+   "word": "White",
+   "start": 41.09,
+   "end": 41.35
+  },
+  {
+   "index": 109,
+   "word": "Rabbit",
+   "start": 41.35,
+   "end": 41.81
+  },
+  {
+   "index": 110,
+   "word": "with",
+   "start": 41.81,
+   "end": 42.15
+  },
+  {
+   "index": 111,
+   "word": "pink",
+   "start": 42.15,
+   "end": 42.37
+  },
+  {
+   "index": 112,
+   "word": "eyes",
+   "start": 42.37,
+   "end": 42.71
+  },
+  {
+   "index": 113,
+   "word": "ran",
+   "start": 42.71,
+   "end": 43.01
+  },
+  {
+   "index": 114,
+   "word": "close",
+   "start": 43.01,
+   "end": 43.35
+  },
+  {
+   "index": 115,
+   "word": "by",
+   "start": 43.35,
+   "end": 43.67
+  },
+  {
+   "index": 116,
+   "word": "her.",
+   "start": 43.67,
+   "end": 43.97
+  },
+  {
+   "index": 117,
+   "word": "There",
+   "start": 44.6,
+   "end": 44.87
+  },
+  {
+   "index": 118,
+   "word": "was",
+   "start": 44.87,
+   "end": 45.09
+  },
+  {
+   "index": 119,
+   "word": "nothing",
+   "start": 45.09,
+   "end": 45.73
+  },
+  {
+   "index": 120,
+   "word": "so",
+   "start": 45.73,
+   "end": 46.09
+  },
+  {
+   "index": 121,
+   "word": "very",
+   "start": 46.09,
+   "end": 46.63
+  },
+  {
+   "index": 122,
+   "word": "remarkable",
+   "start": 46.63,
+   "end": 47.25
+  },
+  {
+   "index": 123,
+   "word": "in",
+   "start": 47.25,
+   "end": 47.61
+  },
+  {
+   "index": 124,
+   "word": "that;",
+   "start": 47.61,
+   "end": 47.87
+  },
+  {
+   "index": 125,
+   "word": "nor",
+   "start": 48.33,
+   "end": 48.51
+  },
+  {
+   "index": 126,
+   "word": "did",
+   "start": 48.51,
+   "end": 48.81
+  },
+  {
+   "index": 127,
+   "word": "Alice",
+   "start": 48.81,
+   "end": 49.15
+  },
+  {
+   "index": 128,
+   "word": "think",
+   "start": 49.15,
+   "end": 49.39
+  },
+  {
+   "index": 129,
+   "word": "it",
+   "start": 49.39,
+   "end": 49.59
+  },
+  {
+   "index": 130,
+   "word": "so",
+   "start": 49.59,
+   "end": 49.95
+  },
+  {
+   "index": 131,
+   "word": "very",
+   "start": 49.95,
+   "end": 50.51
+  },
+  {
+   "index": 132,
+   "word": "much",
+   "start": 50.51,
+   "end": 50.79
+  },
+  {
+   "index": 133,
+   "word": "out",
+   "start": 50.79,
+   "end": 51.07
+  },
+  {
+   "index": 134,
+   "word": "of",
+   "start": 51.07,
+   "end": 51.23
+  },
+  {
+   "index": 135,
+   "word": "the",
+   "start": 51.23,
+   "end": 51.31
+  },
+  {
+   "index": 136,
+   "word": "way",
+   "start": 51.31,
+   "end": 51.53
+  },
+  {
+   "index": 137,
+   "word": "to",
+   "start": 51.53,
+   "end": 51.89
+  },
+  {
+   "index": 138,
+   "word": "hear",
+   "start": 51.89,
+   "end": 52.05
+  },
+  {
+   "index": 139,
+   "word": "the",
+   "start": 52.05,
+   "end": 52.25
+  },
+  {
+   "index": 140,
+   "word": "Rabbit",
+   "start": 52.25,
+   "end": 52.41
+  },
+  {
+   "index": 141,
+   "word": "say",
+   "start": 52.41,
+   "end": 52.75
+  },
+  {
+   "index": 142,
+   "word": "to",
+   "start": 52.75,
+   "end": 52.91
+  },
+  {
+   "index": 143,
+   "word": "itself,",
+   "start": 52.91,
+   "end": 53.29
+  },
+  {
+   "index": 144,
+   "word": "“Oh",
+   "start": 53.51,
+   "end": 53.81
+  },
+  {
+   "index": 145,
+   "word": "dear!",
+   "start": 53.81,
+   "end": 54.03
+  },
+  {
+   "index": 146,
+   "word": "Oh",
+   "start": 54.15,
+   "end": 54.21
+  },
+  {
+   "index": 147,
+   "word": "dear!",
+   "start": 54.29,
+   "end": 54.39
+  },
+  {
+   "index": 148,
+   "word": "I",
+   "start": 54.57,
+   "end": 54.77
+  },
+  {
+   "index": 149,
+   "word": "shall",
+   "start": 54.77,
+   "end": 54.91
+  },
+  {
+   "index": 150,
+   "word": "be",
+   "start": 54.91,
+   "end": 55.09
+  },
+  {
+   "index": 151,
+   "word": "late!”",
+   "start": 55.09,
+   "end": 55.91
+  },
+  {
+   "index": 152,
+   "word": "(when",
+   "start": 56.44,
+   "end": 56.71
+  },
+  {
+   "index": 153,
+   "word": "she",
+   "start": 56.71,
+   "end": 56.93
+  },
+  {
+   "index": 154,
+   "word": "thought",
+   "start": 56.93,
+   "end": 57.15
+  },
+  {
+   "index": 155,
+   "word": "it",
+   "start": 57.15,
+   "end": 57.37
+  },
+  {
+   "index": 156,
+   "word": "over",
+   "start": 57.37,
+   "end": 57.71
+  },
+  {
+   "index": 157,
+   "word": "afterwards,",
+   "start": 57.71,
+   "end": 58.27
+  },
+  {
+   "index": 158,
+   "word": "it",
+   "start": 58.65,
+   "end": 58.83
+  },
+  {
+   "index": 159,
+   "word": "occurred",
+   "start": 58.83,
+   "end": 59.13
+  },
+  {
+   "index": 160,
+   "word": "to",
+   "start": 59.13,
+   "end": 59.45
+  },
+  {
+   "index": 161,
+   "word": "her",
+   "start": 59.45,
+   "end": 59.59
+  },
+  {
+   "index": 162,
+   "word": "that",
+   "start": 59.59,
+   "end": 59.81
+  },
+  {
+   "index": 163,
+   "word": "she",
+   "start": 59.81,
+   "end": 60.19
+  },
+  {
+   "index": 164,
+   "word": "ought",
+   "start": 60.19,
+   "end": 60.43
+  },
+  {
+   "index": 165,
+   "word": "to",
+   "start": 60.43,
+   "end": 60.69
+  },
+  {
+   "index": 166,
+   "word": "have",
+   "start": 60.69,
+   "end": 60.81
+  },
+  {
+   "index": 167,
+   "word": "wondered",
+   "start": 60.81,
+   "end": 61.11
+  },
+  {
+   "index": 168,
+   "word": "at",
+   "start": 61.11,
+   "end": 61.37
+  },
+  {
+   "index": 169,
+   "word": "this,",
+   "start": 61.37,
+   "end": 61.75
+  },
+  {
+   "index": 170,
+   "word": "but",
+   "start": 61.87,
+   "end": 62.25
+  },
+  {
+   "index": 171,
+   "word": "at",
+   "start": 62.25,
+   "end": 62.67
+  },
+  {
+   "index": 172,
+   "word": "the",
+   "start": 62.67,
+   "end": 62.91
+  },
+  {
+   "index": 173,
+   "word": "time",
+   "start": 62.91,
+   "end": 63.33
+  },
+  {
+   "index": 174,
+   "word": "it",
+   "start": 63.33,
+   "end": 63.73
+  },
+  {
+   "index": 175,
+   "word": "all",
+   "start": 63.73,
+   "end": 63.93
+  },
+  {
+   "index": 176,
+   "word": "seemed",
+   "start": 63.93,
+   "end": 64.29
+  },
+  {
+   "index": 177,
+   "word": "quite",
+   "start": 64.29,
+   "end": 64.61
+  },
+  {
+   "index": 178,
+   "word": "natural);",
+   "start": 64.61,
+   "end": 65.21
+  },
+  {
+   "index": 179,
+   "word": "but",
+   "start": 65.69,
+   "end": 65.91
+  },
+  {
+   "index": 180,
+   "word": "when",
+   "start": 65.91,
+   "end": 66.07
+  },
+  {
+   "index": 181,
+   "word": "the",
+   "start": 66.07,
+   "end": 66.21
+  },
+  {
+   "index": 182,
+   "word": "Rabbit",
+   "start": 66.21,
+   "end": 66.39
+  },
+  {
+   "index": 183,
+   "word": "actually",
+   "start": 66.39,
+   "end": 67.03
+  },
+  {
+   "index": 184,
+   "word": "took",
+   "start": 67.03,
+   "end": 67.41
+  },
+  {
+   "index": 185,
+   "word": "a",
+   "start": 67.41,
+   "end": 67.85
+  },
+  {
+   "index": 186,
+   "word": "watch",
+   "start": 67.85,
+   "end": 68.23
+  },
+  {
+   "index": 187,
+   "word": "out",
+   "start": 68.23,
+   "end": 68.75
+  },
+  {
+   "index": 188,
+   "word": "of",
+   "start": 68.75,
+   "end": 68.91
+  },
+  {
+   "index": 189,
+   "word": "its",
+   "start": 68.91,
+   "end": 69.09
+  },
+  {
+   "index": 190,
+   "word": "waistcoat-pocket,",
+   "start": 69.09,
+   "end": 70.17
+  },
+  {
+   "index": 191,
+   "word": "and",
+   "start": 70.17,
+   "end": 70.65
+  },
+  {
+   "index": 192,
+   "word": "looked",
+   "start": 70.65,
+   "end": 70.87
+  },
+  {
+   "index": 193,
+   "word": "at",
+   "start": 70.87,
+   "end": 71.07
+  },
+  {
+   "index": 194,
+   "word": "it,",
+   "start": 71.07,
+   "end": 71.35
+  },
+  {
+   "index": 195,
+   "word": "and",
+   "start": 71.35,
+   "end": 71.69
+  },
+  {
+   "index": 196,
+   "word": "then",
+   "start": 71.69,
+   "end": 71.91
+  },
+  {
+   "index": 197,
+   "word": "hurried",
+   "start": 71.91,
+   "end": 72.27
+  },
+  {
+   "index": 198,
+   "word": "on,",
+   "start": 72.27,
+   "end": 72.67
+  },
+  {
+   "index": 199,
+   "word": "Alice",
+   "start": 73.23,
+   "end": 73.23
+  },
+  {
+   "index": 200,
+   "word": "started",
+   "start": 73.23,
+   "end": 73.79
+  },
+  {
+   "index": 201,
+   "word": "to",
+   "start": 73.79,
+   "end": 74.21
+  },
+  {
+   "index": 202,
+   "word": "her",
+   "start": 74.21,
+   "end": 74.39
+  },
+  {
+   "index": 203,
+   "word": "feet,",
+   "start": 74.39,
+   "end": 74.63
+  },
+  {
+   "index": 204,
+   "word": "for",
+   "start": 75.09,
+   "end": 75.27
+  },
+  {
+   "index": 205,
+   "word": "it",
+   "start": 75.27,
+   "end": 75.45
+  },
+  {
+   "index": 206,
+   "word": "flashed",
+   "start": 75.45,
+   "end": 75.77
+  },
+  {
+   "index": 207,
+   "word": "across",
+   "start": 75.77,
+   "end": 76.09
+  },
+  {
+   "index": 208,
+   "word": "her",
+   "start": 76.09,
+   "end": 76.37
+  },
+  {
+   "index": 209,
+   "word": "mind",
+   "start": 76.37,
+   "end": 76.61
+  },
+  {
+   "index": 210,
+   "word": "that",
+   "start": 76.61,
+   "end": 76.93
+  },
+  {
+   "index": 211,
+   "word": "she",
+   "start": 76.93,
+   "end": 77.37
+  },
+  {
+   "index": 212,
+   "word": "had",
+   "start": 77.37,
+   "end": 77.51
+  },
+  {
+   "index": 213,
+   "word": "never",
+   "start": 77.51,
+   "end": 77.83
+  },
+  {
+   "index": 214,
+   "word": "before",
+   "start": 77.83,
+   "end": 78.21
+  },
+  {
+   "index": 215,
+   "word": "seen",
+   "start": 78.21,
+   "end": 78.53
+  },
+  {
+   "index": 216,
+   "word": "a",
+   "start": 78.53,
+   "end": 78.77
+  },
+  {
+   "index": 217,
+   "word": "rabbit",
+   "start": 78.77,
+   "end": 78.93
+  },
+  {
+   "index": 218,
+   "word": "with",
+   "start": 78.93,
+   "end": 79.23
+  },
+  {
+   "index": 219,
+   "word": "either",
+   "start": 79.23,
+   "end": 79.57
+  },
+  {
+   "index": 220,
+   "word": "a",
+   "start": 79.57,
+   "end": 79.85
+  },
+  {
+   "index": 221,
+   "word": "waistcoat-pocket,",
+   "start": 79.85,
+   "end": 80.65
+  },
+  {
+   "index": 222,
+   "word": "or",
+   "start": 80.65,
+   "end": 81.33
+  },
+  {
+   "index": 223,
+   "word": "a",
+   "start": 81.33,
+   "end": 81.61
+  },
+  {
+   "index": 224,
+   "word": "watch",
+   "start": 81.61,
+   "end": 81.93
+  },
+  {
+   "index": 225,
+   "word": "to",
+   "start": 81.93,
+   "end": 82.35
+  },
+  {
+   "index": 226,
+   "word": "take",
+   "start": 82.35,
+   "end": 82.55
+  },
+  {
+   "index": 227,
+   "word": "out",
+   "start": 82.55,
+   "end": 82.81
+  },
+  {
+   "index": 228,
+   "word": "of",
+   "start": 82.81,
+   "end": 82.97
+  },
+  {
+   "index": 229,
+   "word": "it,",
+   "start": 82.97,
+   "end": 83.27
+  },
+  {
+   "index": 230,
+   "word": "and",
+   "start": 83.51,
+   "end": 83.77
+  },
+  {
+   "index": 231,
+   "word": "burning",
+   "start": 83.77,
+   "end": 84.09
+  },
+  {
+   "index": 232,
+   "word": "with",
+   "start": 84.09,
+   "end": 84.33
+  },
+  {
+   "index": 233,
+   "word": "curiosity,",
+   "start": 84.33,
+   "end": 84.81
+  },
+  {
+   "index": 234,
+   "word": "she",
+   "start": 84.81,
+   "end": 85.37
+  },
+  {
+   "index": 235,
+   "word": "ran",
+   "start": 85.37,
+   "end": 85.55
+  },
+  {
+   "index": 236,
+   "word": "across",
+   "start": 85.55,
+   "end": 85.83
+  },
+  {
+   "index": 237,
+   "word": "the",
+   "start": 85.83,
+   "end": 86.01
+  },
+  {
+   "index": 238,
+   "word": "field",
+   "start": 86.01,
+   "end": 86.23
+  },
+  {
+   "index": 239,
+   "word": "after",
+   "start": 86.23,
+   "end": 86.51
+  },
+  {
+   "index": 240,
+   "word": "it,",
+   "start": 86.51,
+   "end": 86.95
+  },
+  {
+   "index": 241,
+   "word": "and",
+   "start": 87.19,
+   "end": 87.47
+  },
+  {
+   "index": 242,
+   "word": "fortunately",
+   "start": 87.47,
+   "end": 87.91
+  },
+  {
+   "index": 243,
+   "word": "was",
+   "start": 87.91,
+   "end": 88.29
+  },
+  {
+   "index": 244,
+   "word": "just",
+   "start": 88.29,
+   "end": 88.59
+  },
+  {
+   "index": 245,
+   "word": "in",
+   "start": 88.59,
+   "end": 88.83
+  },
+  {
+   "index": 246,
+   "word": "time",
+   "start": 88.85,
+   "end": 89.09
+  },
+  {
+   "index": 247,
+   "word": "to",
+   "start": 89.09,
+   "end": 89.45
+  },
+  {
+   "index": 248,
+   "word": "see",
+   "start": 89.45,
+   "end": 89.59
+  },
+  {
+   "index": 249,
+   "word": "it",
+   "start": 89.59,
+   "end": 89.79
+  },
+  {
+   "index": 250,
+   "word": "pop",
+   "start": 89.79,
+   "end": 89.91
+  },
+  {
+   "index": 251,
+   "word": "down",
+   "start": 89.91,
+   "end": 90.25
+  },
+  {
+   "index": 252,
+   "word": "a",
+   "start": 90.25,
+   "end": 90.49
+  },
+  {
+   "index": 253,
+   "word": "large",
+   "start": 90.49,
+   "end": 90.73
+  },
+  {
+   "index": 254,
+   "word": "rabbit-hole",
+   "start": 90.73,
+   "end": 91.29
+  },
+  {
+   "index": 255,
+   "word": "under",
+   "start": 91.29,
+   "end": 91.63
+  },
+  {
+   "index": 256,
+   "word": "the",
+   "start": 91.63,
+   "end": 91.77
+  },
+  {
+   "index": 257,
+   "word": "hedge.",
+   "start": 91.77,
+   "end": 92.05
+  },
+  {
+   "index": 258,
+   "word": "In",
+   "start": 92.63,
+   "end": 92.81
+  },
+  {
+   "index": 259,
+   "word": "another",
+   "start": 92.81,
+   "end": 93.09
+  },
+  {
+   "index": 260,
+   "word": "moment",
+   "start": 93.09,
+   "end": 93.43
+  },
+  {
+   "index": 261,
+   "word": "down",
+   "start": 93.43,
+   "end": 93.73
+  },
+  {
+   "index": 262,
+   "word": "went",
+   "start": 93.73,
+   "end": 93.93
+  },
+  {
+   "index": 263,
+   "word": "Alice",
+   "start": 93.93,
+   "end": 94.25
+  },
+  {
+   "index": 264,
+   "word": "after",
+   "start": 94.25,
+   "end": 94.53
+  },
+  {
+   "index": 265,
+   "word": "it,",
+   "start": 94.53,
+   "end": 94.81
+  },
+  {
+   "index": 266,
+   "word": "never",
+   "start": 94.95,
+   "end": 95.15
+  },
+  {
+   "index": 267,
+   "word": "once",
+   "start": 95.15,
+   "end": 95.45
+  },
+  {
+   "index": 268,
+   "word": "considering",
+   "start": 95.45,
+   "end": 95.83
+  },
+  {
+   "index": 269,
+   "word": "how",
+   "start": 95.83,
+   "end": 96.17
+  },
+  {
+   "index": 270,
+   "word": "in",
+   "start": 96.17,
+   "end": 96.31
+  },
+  {
+   "index": 271,
+   "word": "the",
+   "start": 96.31,
+   "end": 96.43
+  },
+  {
+   "index": 272,
+   "word": "world",
+   "start": 96.43,
+   "end": 96.63
+  },
+  {
+   "index": 273,
+   "word": "she",
+   "start": 96.63,
+   "end": 96.87
+  },
+  {
+   "index": 274,
+   "word": "was",
+   "start": 96.87,
+   "end": 96.97
+  },
+  {
+   "index": 275,
+   "word": "to",
+   "start": 96.97,
+   "end": 97.17
+  },
+  {
+   "index": 276,
+   "word": "get",
+   "start": 97.17,
+   "end": 97.29
+  },
+  {
+   "index": 277,
+   "word": "out",
+   "start": 97.29,
+   "end": 97.51
+  },
+  {
+   "index": 278,
+   "word": "again.",
+   "start": 97.51,
+   "end": 97.87
+  },
+  {
+   "index": 279,
+   "word": "The",
+   "start": 98.43,
+   "end": 98.99
+  },
+  {
+   "index": 280,
+   "word": "rabbit-hole",
+   "start": 98.99,
+   "end": 99.59
+  },
+  {
+   "index": 281,
+   "word": "went",
+   "start": 99.59,
+   "end": 99.87
+  },
+  {
+   "index": 282,
+   "word": "straight",
+   "start": 99.87,
+   "end": 100.23
+  },
+  {
+   "index": 283,
+   "word": "on",
+   "start": 100.23,
+   "end": 100.51
+  },
+  {
+   "index": 284,
+   "word": "like",
+   "start": 100.51,
+   "end": 100.69
+  },
+  {
+   "index": 285,
+   "word": "a",
+   "start": 100.69,
+   "end": 100.87
+  },
+  {
+   "index": 286,
+   "word": "tunnel",
+   "start": 100.87,
+   "end": 101.15
+  },
+  {
+   "index": 287,
+   "word": "for",
+   "start": 101.15,
+   "end": 101.43
+  },
+  {
+   "index": 288,
+   "word": "some",
+   "start": 101.43,
+   "end": 101.67
+  },
+  {
+   "index": 289,
+   "word": "way,",
+   "start": 101.67,
+   "end": 101.97
+  },
+  {
+   "index": 290,
+   "word": "and",
+   "start": 102.21,
+   "end": 102.47
+  },
+  {
+   "index": 291,
+   "word": "then",
+   "start": 102.47,
+   "end": 102.75
+  },
+  {
+   "index": 292,
+   "word": "dipped",
+   "start": 102.75,
+   "end": 103.13
+  },
+  {
+   "index": 293,
+   "word": "suddenly",
+   "start": 103.13,
+   "end": 103.55
+  },
+  {
+   "index": 294,
+   "word": "down,",
+   "start": 103.55,
+   "end": 103.93
+  },
+  {
+   "index": 295,
+   "word": "so",
+   "start": 104.25,
+   "end": 104.51
+  },
+  {
+   "index": 296,
+   "word": "suddenly",
+   "start": 104.51,
+   "end": 104.95
+  },
+  {
+   "index": 297,
+   "word": "that",
+   "start": 104.95,
+   "end": 105.29
+  },
+  {
+   "index": 298,
+   "word": "Alice",
+   "start": 105.29,
+   "end": 105.53
+  },
+  {
+   "index": 299,
+   "word": "had",
+   "start": 105.53,
+   "end": 105.71
+  },
+  {
+   "index": 300,
+   "word": "not",
+   "start": 105.71,
+   "end": 105.91
+  },
+  {
+   "index": 301,
+   "word": "a",
+   "start": 105.91,
+   "end": 106.09
+  },
+  {
+   "index": 302,
+   "word": "moment",
+   "start": 106.09,
+   "end": 106.29
+  },
+  {
+   "index": 303,
+   "word": "to",
+   "start": 106.29,
+   "end": 106.61
+  },
+  {
+   "index": 304,
+   "word": "think",
+   "start": 106.61,
+   "end": 106.77
+  },
+  {
+   "index": 305,
+   "word": "about",
+   "start": 106.77,
+   "end": 107.01
+  },
+  {
+   "index": 306,
+   "word": "stopping",
+   "start": 107.01,
+   "end": 107.37
+  },
+  {
+   "index": 307,
+   "word": "herself",
+   "start": 107.37,
+   "end": 107.87
+  },
+  {
+   "index": 308,
+   "word": "before",
+   "start": 107.87,
+   "end": 108.31
+  },
+  {
+   "index": 309,
+   "word": "she",
+   "start": 108.31,
+   "end": 108.53
+  },
+  {
+   "index": 310,
+   "word": "found",
+   "start": 108.53,
+   "end": 108.79
+  },
+  {
+   "index": 311,
+   "word": "herself",
+   "start": 108.79,
+   "end": 109.31
+  },
+  {
+   "index": 312,
+   "word": "falling",
+   "start": 109.31,
+   "end": 109.83
+  },
+  {
+   "index": 313,
+   "word": "down",
+   "start": 109.83,
+   "end": 110.35
+  },
+  {
+   "index": 314,
+   "word": "a",
+   "start": 110.35,
+   "end": 110.53
+  },
+  {
+   "index": 315,
+   "word": "very",
+   "start": 110.53,
+   "end": 110.85
+  },
+  {
+   "index": 316,
+   "word": "deep",
+   "start": 110.85,
+   "end": 111.57
+  },
+  {
+   "index": 317,
+   "word": "well.",
+   "start": 111.57,
+   "end": 112.03
+  },
+  {
+   "index": 318,
+   "word": "Either",
+   "start": 113.09,
+   "end": 113.31
+  },
+  {
+   "index": 319,
+   "word": "the",
+   "start": 113.31,
+   "end": 113.85
+  },
+  {
+   "index": 320,
+   "word": "well",
+   "start": 113.85,
+   "end": 114.13
+  },
+  {
+   "index": 321,
+   "word": "was",
+   "start": 114.13,
+   "end": 114.71
+  },
+  {
+   "index": 322,
+   "word": "very",
+   "start": 114.71,
+   "end": 115.13
+  },
+  {
+   "index": 323,
+   "word": "deep,",
+   "start": 115.13,
+   "end": 115.57
+  },
+  {
+   "index": 324,
+   "word": "or",
+   "start": 115.85,
+   "end": 116.01
+  },
+  {
+   "index": 325,
+   "word": "she",
+   "start": 116.01,
+   "end": 116.19
+  },
+  {
+   "index": 326,
+   "word": "fell",
+   "start": 116.19,
+   "end": 116.45
+  },
+  {
+   "index": 327,
+   "word": "very",
+   "start": 116.45,
+   "end": 116.87
+  },
+  {
+   "index": 328,
+   "word": "slowly,",
+   "start": 116.87,
+   "end": 117.37
+  },
+  {
+   "index": 329,
+   "word": "for",
+   "start": 117.75,
+   "end": 117.99
+  },
+  {
+   "index": 330,
+   "word": "she",
+   "start": 117.99,
+   "end": 118.19
+  },
+  {
+   "index": 331,
+   "word": "had",
+   "start": 118.19,
+   "end": 118.37
+  },
+  {
+   "index": 332,
+   "word": "plenty",
+   "start": 118.37,
+   "end": 118.67
+  },
+  {
+   "index": 333,
+   "word": "of",
+   "start": 118.67,
+   "end": 118.97
+  },
+  {
+   "index": 334,
+   "word": "time",
+   "start": 118.97,
+   "end": 119.19
+  },
+  {
+   "index": 335,
+   "word": "as",
+   "start": 119.19,
+   "end": 119.43
+  },
+  {
+   "index": 336,
+   "word": "she",
+   "start": 119.43,
+   "end": 119.61
+  },
+  {
+   "index": 337,
+   "word": "went",
+   "start": 119.61,
+   "end": 119.77
+  },
+  {
+   "index": 338,
+   "word": "down",
+   "start": 119.77,
+   "end": 120.13
+  },
+  {
+   "index": 339,
+   "word": "to",
+   "start": 120.13,
+   "end": 120.53
+  },
+  {
+   "index": 340,
+   "word": "look",
+   "start": 120.53,
+   "end": 120.65
+  },
+  {
+   "index": 341,
+   "word": "about",
+   "start": 120.65,
+   "end": 120.95
+  },
+  {
+   "index": 342,
+   "word": "her",
+   "start": 120.95,
+   "end": 121.23
+  },
+  {
+   "index": 343,
+   "word": "and",
+   "start": 121.39,
+   "end": 121.69
+  },
+  {
+   "index": 344,
+   "word": "to",
+   "start": 121.69,
+   "end": 121.87
+  },
+  {
+   "index": 345,
+   "word": "wonder",
+   "start": 121.87,
+   "end": 122.09
+  },
+  {
+   "index": 346,
+   "word": "what",
+   "start": 122.09,
+   "end": 122.35
+  },
+  {
+   "index": 347,
+   "word": "was",
+   "start": 122.35,
+   "end": 122.53
+  },
+  {
+   "index": 348,
+   "word": "going",
+   "start": 122.53,
+   "end": 122.71
+  },
+  {
+   "index": 349,
+   "word": "to",
+   "start": 122.71,
+   "end": 122.91
+  },
+  {
+   "index": 350,
+   "word": "happen",
+   "start": 122.91,
+   "end": 123.11
+  },
+  {
+   "index": 351,
+   "word": "next.",
+   "start": 123.11,
+   "end": 123.49
+  },
+  {
+   "index": 352,
+   "word": "First,",
+   "start": 124.07,
+   "end": 124.55
+  },
+  {
+   "index": 353,
+   "word": "she",
+   "start": 124.55,
+   "end": 125.03
+  },
+  {
+   "index": 354,
+   "word": "tried",
+   "start": 125.03,
+   "end": 125.27
+  },
+  {
+   "index": 355,
+   "word": "to",
+   "start": 125.27,
+   "end": 125.57
+  },
+  {
+   "index": 356,
+   "word": "look",
+   "start": 125.57,
+   "end": 125.73
+  },
+  {
+   "index": 357,
+   "word": "down",
+   "start": 125.73,
+   "end": 126.09
+  },
+  {
+   "index": 358,
+   "word": "and",
+   "start": 126.09,
+   "end": 126.49
+  },
+  {
+   "index": 359,
+   "word": "make",
+   "start": 126.49,
+   "end": 126.71
+  },
+  {
+   "index": 360,
+   "word": "out",
+   "start": 126.71,
+   "end": 126.89
+  },
+  {
+   "index": 361,
+   "word": "what",
+   "start": 126.89,
+   "end": 127.11
+  },
+  {
+   "index": 362,
+   "word": "she",
+   "start": 127.11,
+   "end": 127.27
+  },
+  {
+   "index": 363,
+   "word": "was",
+   "start": 127.27,
+   "end": 127.41
+  },
+  {
+   "index": 364,
+   "word": "coming",
+   "start": 127.41,
+   "end": 127.67
+  },
+  {
+   "index": 365,
+   "word": "to,",
+   "start": 127.67,
+   "end": 127.91
+  },
+  {
+   "index": 366,
+   "word": "but",
+   "start": 128.19,
+   "end": 128.37
+  },
+  {
+   "index": 367,
+   "word": "it",
+   "start": 128.37,
+   "end": 128.55
+  },
+  {
+   "index": 368,
+   "word": "was",
+   "start": 128.55,
+   "end": 128.73
+  },
+  {
+   "index": 369,
+   "word": "too",
+   "start": 128.73,
+   "end": 129.11
+  },
+  {
+   "index": 370,
+   "word": "dark",
+   "start": 129.11,
+   "end": 129.41
+  },
+  {
+   "index": 371,
+   "word": "to",
+   "start": 129.41,
+   "end": 129.65
+  },
+  {
+   "index": 372,
+   "word": "see",
+   "start": 129.65,
+   "end": 129.85
+  },
+  {
+   "index": 373,
+   "word": "anything;",
+   "start": 129.85,
+   "end": 130.27
+  },
+  {
+   "index": 374,
+   "word": "then",
+   "start": 130.99,
+   "end": 131.17
+  },
+  {
+   "index": 375,
+   "word": "she",
+   "start": 131.17,
+   "end": 131.37
+  },
+  {
+   "index": 376,
+   "word": "looked",
+   "start": 131.37,
+   "end": 131.53
+  },
+  {
+   "index": 377,
+   "word": "at",
+   "start": 131.53,
+   "end": 131.71
+  },
+  {
+   "index": 378,
+   "word": "the",
+   "start": 131.71,
+   "end": 131.89
+  },
+  {
+   "index": 379,
+   "word": "sides",
+   "start": 131.89,
+   "end": 132.13
+  },
+  {
+   "index": 380,
+   "word": "of",
+   "start": 132.13,
+   "end": 132.35
+  },
+  {
+   "index": 381,
+   "word": "the",
+   "start": 132.35,
+   "end": 132.49
+  },
+  {
+   "index": 382,
+   "word": "well,",
+   "start": 132.49,
+   "end": 132.65
+  },
+  {
+   "index": 383,
+   "word": "and",
+   "start": 132.99,
+   "end": 133.27
+  },
+  {
+   "index": 384,
+   "word": "noticed",
+   "start": 133.27,
+   "end": 133.69
+  },
+  {
+   "index": 385,
+   "word": "that",
+   "start": 133.69,
+   "end": 134.19
+  },
+  {
+   "index": 386,
+   "word": "they",
+   "start": 134.19,
+   "end": 134.37
+  },
+  {
+   "index": 387,
+   "word": "were",
+   "start": 134.37,
+   "end": 134.51
+  },
+  {
+   "index": 388,
+   "word": "filled",
+   "start": 134.51,
+   "end": 134.73
+  },
+  {
+   "index": 389,
+   "word": "with",
+   "start": 134.73,
+   "end": 135.01
+  },
+  {
+   "index": 390,
+   "word": "cupboards",
+   "start": 135.01,
+   "end": 135.33
+  },
+  {
+   "index": 391,
+   "word": "and",
+   "start": 135.33,
+   "end": 135.55
+  },
+  {
+   "index": 392,
+   "word": "book-shelves;",
+   "start": 135.55,
+   "end": 136.33
+  },
+  {
+   "index": 393,
+   "word": "here",
+   "start": 136.63,
+   "end": 136.85
+  },
+  {
+   "index": 394,
+   "word": "and",
+   "start": 136.85,
+   "end": 136.99
+  },
+  {
+   "index": 395,
+   "word": "there",
+   "start": 136.99,
+   "end": 137.21
+  },
+  {
+   "index": 396,
+   "word": "she",
+   "start": 137.21,
+   "end": 137.41
+  },
+  {
+   "index": 397,
+   "word": "saw",
+   "start": 137.41,
+   "end": 137.61
+  },
+  {
+   "index": 398,
+   "word": "maps",
+   "start": 137.61,
+   "end": 137.97
+  },
+  {
+   "index": 399,
+   "word": "and",
+   "start": 137.97,
+   "end": 138.33
+  },
+  {
+   "index": 400,
+   "word": "pictures",
+   "start": 138.33,
+   "end": 138.71
+  },
+  {
+   "index": 401,
+   "word": "hung",
+   "start": 138.71,
+   "end": 138.97
+  },
+  {
+   "index": 402,
+   "word": "upon",
+   "start": 138.97,
+   "end": 139.27
+  },
+  {
+   "index": 403,
+   "word": "pegs.",
+   "start": 139.27,
+   "end": 139.77
+  },
+  {
+   "index": 404,
+   "word": "She",
+   "start": 140.21,
+   "end": 140.43
+  },
+  {
+   "index": 405,
+   "word": "took",
+   "start": 140.43,
+   "end": 140.61
+  },
+  {
+   "index": 406,
+   "word": "down",
+   "start": 140.61,
+   "end": 140.91
+  },
+  {
+   "index": 407,
+   "word": "a",
+   "start": 140.91,
+   "end": 141.09
+  },
+  {
+   "index": 408,
+   "word": "jar",
+   "start": 141.09,
+   "end": 141.27
+  },
+  {
+   "index": 409,
+   "word": "from",
+   "start": 141.27,
+   "end": 141.51
+  },
+  {
+   "index": 410,
+   "word": "one",
+   "start": 141.51,
+   "end": 141.65
+  },
+  {
+   "index": 411,
+   "word": "of",
+   "start": 141.65,
+   "end": 141.77
+  },
+  {
+   "index": 412,
+   "word": "the",
+   "start": 141.77,
+   "end": 141.89
+  },
+  {
+   "index": 413,
+   "word": "shelves",
+   "start": 141.89,
+   "end": 142.17
+  },
+  {
+   "index": 414,
+   "word": "as",
+   "start": 142.17,
+   "end": 142.37
+  },
+  {
+   "index": 415,
+   "word": "she",
+   "start": 142.37,
+   "end": 142.53
+  },
+  {
+   "index": 416,
+   "word": "passed;",
+   "start": 142.53,
+   "end": 142.87
+  },
+  {
+   "index": 417,
+   "word": "it",
+   "start": 143.31,
+   "end": 143.51
+  },
+  {
+   "index": 418,
+   "word": "was",
+   "start": 143.51,
+   "end": 143.65
+  },
+  {
+   "index": 419,
+   "word": "labelled",
+   "start": 143.65,
+   "end": 144.07
+  },
+  {
+   "index": 420,
+   "word": "“ORANGE",
+   "start": 144.07,
+   "end": 144.77
+  },
+  {
+   "index": 421,
+   "word": "MARMALADE”,",
+   "start": 144.77,
+   "end": 145.69
+  },
+  {
+   "index": 422,
+   "word": "but",
+   "start": 146.05,
+   "end": 146.43
+  },
+  {
+   "index": 423,
+   "word": "to",
+   "start": 146.43,
+   "end": 146.85
+  },
+  {
+   "index": 424,
+   "word": "her",
+   "start": 146.85,
+   "end": 147.05
+  },
+  {
+   "index": 425,
+   "word": "great",
+   "start": 147.05,
+   "end": 147.35
+  },
+  {
+   "index": 426,
+   "word": "disappointment",
+   "start": 147.35,
+   "end": 148.11
+  },
+  {
+   "index": 427,
+   "word": "it",
+   "start": 148.11,
+   "end": 148.73
+  },
+  {
+   "index": 428,
+   "word": "was",
+   "start": 148.73,
+   "end": 148.89
+  },
+  {
+   "index": 429,
+   "word": "empty:",
+   "start": 148.89,
+   "end": 149.31
+  },
+  {
+   "index": 430,
+   "word": "she",
+   "start": 149.31,
+   "end": 149.71
+  },
+  {
+   "index": 431,
+   "word": "did",
+   "start": 149.71,
+   "end": 150.19
+  },
+  {
+   "index": 432,
+   "word": "not",
+   "start": 150.19,
+   "end": 150.43
+  },
+  {
+   "index": 433,
+   "word": "like",
+   "start": 150.43,
+   "end": 150.75
+  },
+  {
+   "index": 434,
+   "word": "to",
+   "start": 150.75,
+   "end": 150.99
+  },
+  {
+   "index": 435,
+   "word": "drop",
+   "start": 150.99,
+   "end": 151.21
+  },
+  {
+   "index": 436,
+   "word": "the",
+   "start": 151.21,
+   "end": 151.49
+  },
+  {
+   "index": 437,
+   "word": "jar",
+   "start": 151.49,
+   "end": 151.71
+  },
+  {
+   "index": 438,
+   "word": "for",
+   "start": 151.71,
+   "end": 151.95
+  },
+  {
+   "index": 439,
+   "word": "fear",
+   "start": 151.95,
+   "end": 152.13
+  },
+  {
+   "index": 440,
+   "word": "of",
+   "start": 152.13,
+   "end": 152.29
+  },
+  {
+   "index": 441,
+   "word": "killing",
+   "start": 152.29,
+   "end": 152.51
+  },
+  {
+   "index": 442,
+   "word": "somebody,",
+   "start": 152.51,
+   "end": 152.97
+  },
+  {
+   "index": 443,
+   "word": "so",
+   "start": 153.27,
+   "end": 153.63
+  },
+  {
+   "index": 444,
+   "word": "managed",
+   "start": 153.63,
+   "end": 154.05
+  },
+  {
+   "index": 445,
+   "word": "to",
+   "start": 154.05,
+   "end": 154.47
+  },
+  {
+   "index": 446,
+   "word": "put",
+   "start": 154.47,
+   "end": 154.61
+  },
+  {
+   "index": 447,
+   "word": "it",
+   "start": 154.61,
+   "end": 154.77
+  },
+  {
+   "index": 448,
+   "word": "into",
+   "start": 154.77,
+   "end": 155.07
+  },
+  {
+   "index": 449,
+   "word": "one",
+   "start": 155.07,
+   "end": 155.25
+  },
+  {
+   "index": 450,
+   "word": "of",
+   "start": 155.25,
+   "end": 155.37
+  },
+  {
+   "index": 451,
+   "word": "the",
+   "start": 155.37,
+   "end": 155.53
+  },
+  {
+   "index": 452,
+   "word": "cupboards",
+   "start": 155.53,
+   "end": 155.93
+  },
+  {
+   "index": 453,
+   "word": "as",
+   "start": 155.93,
+   "end": 156.29
+  },
+  {
+   "index": 454,
+   "word": "she",
+   "start": 156.29,
+   "end": 156.47
+  },
+  {
+   "index": 455,
+   "word": "fell",
+   "start": 156.47,
+   "end": 156.69
+  },
+  {
+   "index": 456,
+   "word": "past",
+   "start": 156.69,
+   "end": 156.99
+  },
+  {
+   "index": 457,
+   "word": "it.",
+   "start": 156.99,
+   "end": 157.37
+  },
+  {
+   "index": 458,
+   "word": "“Well!”",
+   "start": 157.33,
+   "end": 158.31
+  },
+  {
+   "index": 459,
+   "word": "thought",
+   "start": 158.53,
+   "end": 158.75
+  },
+  {
+   "index": 460,
+   "word": "Alice",
+   "start": 158.75,
+   "end": 159.29
+  },
+  {
+   "index": 461,
+   "word": "to",
+   "start": 158.75,
+   "end": 159.29
+  },
+  {
+   "index": 462,
+   "word": "herself,",
+   "start": 159.29,
+   "end": 159.71
+  },
+  {
+   "index": 463,
+   "word": "“after",
+   "start": 160.09,
+   "end": 160.45
+  },
+  {
+   "index": 464,
+   "word": "such",
+   "start": 160.45,
+   "end": 160.71
+  },
+  {
+   "index": 465,
+   "word": "a",
+   "start": 160.71,
+   "end": 160.93
+  },
+  {
+   "index": 466,
+   "word": "fall",
+   "start": 160.93,
+   "end": 161.15
+  },
+  {
+   "index": 467,
+   "word": "as",
+   "start": 161.15,
+   "end": 161.33
+  },
+  {
+   "index": 468,
+   "word": "this,",
+   "start": 161.33,
+   "end": 161.57
+  },
+  {
+   "index": 469,
+   "word": "I",
+   "start": 161.57,
+   "end": 161.863
+  },
+  {
+   "index": 470,
+   "word": "shall",
+   "start": 161.863,
+   "end": 162.157
+  },
+  {
+   "index": 471,
+   "word": "think",
+   "start": 162.157,
+   "end": 162.45
+  },
+  {
+   "index": 472,
+   "word": "nothing",
+   "start": 162.45,
+   "end": 162.45
+  },
+  {
+   "index": 473,
+   "word": "of",
+   "start": 162.45,
+   "end": 163.05
+  },
+  {
+   "index": 474,
+   "word": "tumbling",
+   "start": 163.05,
+   "end": 163.37
+  },
+  {
+   "index": 475,
+   "word": "down",
+   "start": 163.37,
+   "end": 163.69
+  },
+  {
+   "index": 476,
+   "word": "stairs!",
+   "start": 163.69,
+   "end": 164.07
+  },
+  {
+   "index": 477,
+   "word": "How",
+   "start": 164.71,
+   "end": 164.97
+  },
+  {
+   "index": 478,
+   "word": "brave",
+   "start": 164.97,
+   "end": 165.35
+  },
+  {
+   "index": 479,
+   "word": "they’ll",
+   "start": 165.35,
+   "end": 165.75
+  },
+  {
+   "index": 480,
+   "word": "all",
+   "start": 165.75,
+   "end": 165.87
+  },
+  {
+   "index": 481,
+   "word": "think",
+   "start": 165.87,
+   "end": 166.13
+  },
+  {
+   "index": 482,
+   "word": "me",
+   "start": 166.13,
+   "end": 166.35
+  },
+  {
+   "index": 483,
+   "word": "at",
+   "start": 166.35,
+   "end": 166.51
+  },
+  {
+   "index": 484,
+   "word": "home!",
+   "start": 166.51,
+   "end": 166.83
+  },
+  {
+   "index": 485,
+   "word": "Why,",
+   "start": 167.33,
+   "end": 167.61
+  },
+  {
+   "index": 486,
+   "word": "I",
+   "start": 167.71,
+   "end": 167.85
+  },
+  {
+   "index": 487,
+   "word": "wouldn’t",
+   "start": 167.85,
+   "end": 168.21
+  },
+  {
+   "index": 488,
+   "word": "say",
+   "start": 168.21,
+   "end": 168.39
+  },
+  {
+   "index": 489,
+   "word": "anything",
+   "start": 168.39,
+   "end": 168.81
+  },
+  {
+   "index": 490,
+   "word": "about",
+   "start": 168.81,
+   "end": 169.11
+  },
+  {
+   "index": 491,
+   "word": "it,",
+   "start": 169.11,
+   "end": 169.41
+  },
+  {
+   "index": 492,
+   "word": "even",
+   "start": 169.77,
+   "end": 169.97
+  },
+  {
+   "index": 493,
+   "word": "if",
+   "start": 169.97,
+   "end": 170.15
+  },
+  {
+   "index": 494,
+   "word": "I",
+   "start": 170.15,
+   "end": 170.31
+  },
+  {
+   "index": 495,
+   "word": "fell",
+   "start": 170.31,
+   "end": 170.47
+  },
+  {
+   "index": 496,
+   "word": "off",
+   "start": 170.47,
+   "end": 170.65
+  },
+  {
+   "index": 497,
+   "word": "the",
+   "start": 170.65,
+   "end": 170.85
+  },
+  {
+   "index": 498,
+   "word": "top",
+   "start": 170.85,
+   "end": 171.07
+  },
+  {
+   "index": 499,
+   "word": "of",
+   "start": 171.07,
+   "end": 171.27
+  },
+  {
+   "index": 500,
+   "word": "the",
+   "start": 171.27,
+   "end": 171.43
+  },
+  {
+   "index": 501,
+   "word": "house!”",
+   "start": 171.43,
+   "end": 171.65
+  },
+  {
+   "index": 502,
+   "word": "(Which",
+   "start": 171.65,
+   "end": 172.69
+  },
+  {
+   "index": 503,
+   "word": "was",
+   "start": 172.69,
+   "end": 172.87
+  },
+  {
+   "index": 504,
+   "word": "very",
+   "start": 172.87,
+   "end": 173.63
+  },
+  {
+   "index": 505,
+   "word": "likely",
+   "start": 173.63,
+   "end": 174.07
+  },
+  {
+   "index": 506,
+   "word": "true.)",
+   "start": 174.07,
+   "end": 174.53
+  },
+  {
+   "index": 507,
+   "word": "Down,",
+   "start": 174.53,
+   "end": 176.17
+  },
+  {
+   "index": 508,
+   "word": "down,",
+   "start": 177.17,
+   "end": 177.29
+  },
+  {
+   "index": 509,
+   "word": "down.",
+   "start": 177.95,
+   "end": 178.87
+  },
+  {
+   "index": 510,
+   "word": "Would",
+   "start": 179.31,
+   "end": 179.49
+  },
+  {
+   "index": 511,
+   "word": "the",
+   "start": 179.49,
+   "end": 179.73
+  },
+  {
+   "index": 512,
+   "word": "fall",
+   "start": 179.73,
+   "end": 180.19
+  },
+  {
+   "index": 513,
+   "word": "never",
+   "start": 180.19,
+   "end": 180.67
+  },
+  {
+   "index": 514,
+   "word": "come",
+   "start": 180.67,
+   "end": 181.05
+  },
+  {
+   "index": 515,
+   "word": "to",
+   "start": 181.05,
+   "end": 181.27
+  },
+  {
+   "index": 516,
+   "word": "an",
+   "start": 181.27,
+   "end": 181.37
+  },
+  {
+   "index": 517,
+   "word": "end!",
+   "start": 181.37,
+   "end": 181.79
+  },
+  {
+   "index": 518,
+   "word": "“I",
+   "start": 182.23,
+   "end": 182.43
+  },
+  {
+   "index": 519,
+   "word": "wonder",
+   "start": 182.43,
+   "end": 182.57
+  },
+  {
+   "index": 520,
+   "word": "how",
+   "start": 182.57,
+   "end": 182.87
+  },
+  {
+   "index": 521,
+   "word": "many",
+   "start": 182.87,
+   "end": 183.07
+  },
+  {
+   "index": 522,
+   "word": "miles",
+   "start": 183.07,
+   "end": 183.33
+  },
+  {
+   "index": 523,
+   "word": "I’ve",
+   "start": 183.33,
+   "end": 183.57
+  },
+  {
+   "index": 524,
+   "word": "fallen",
+   "start": 183.65,
+   "end": 183.87
+  },
+  {
+   "index": 525,
+   "word": "by",
+   "start": 183.87,
+   "end": 184.21
+  },
+  {
+   "index": 526,
+   "word": "this",
+   "start": 184.21,
+   "end": 184.47
+  },
+  {
+   "index": 527,
+   "word": "time?”",
+   "start": 184.47,
+   "end": 184.75
+  },
+  {
+   "index": 528,
+   "word": "she",
+   "start": 184.75,
+   "end": 184.75
+  },
+  {
+   "index": 529,
+   "word": "said",
+   "start": 184.75,
+   "end": 184.75
+  },
+  {
+   "index": 530,
+   "word": "aloud.",
+   "start": 184.75,
+   "end": 184.75
+  },
+  {
+   "index": 531,
+   "word": "“I",
+   "start": 184.75,
+   "end": 184.75
+  },
+  {
+   "index": 532,
+   "word": "must",
+   "start": 184.75,
+   "end": 186.03
+  },
+  {
+   "index": 533,
+   "word": "be",
+   "start": 186.03,
+   "end": 187.07
+  },
+  {
+   "index": 534,
+   "word": "getting",
+   "start": 187.07,
+   "end": 187.25
+  },
+  {
+   "index": 535,
+   "word": "somewhere",
+   "start": 187.25,
+   "end": 187.69
+  },
+  {
+   "index": 536,
+   "word": "near",
+   "start": 187.69,
+   "end": 187.87
+  },
+  {
+   "index": 537,
+   "word": "the",
+   "start": 187.87,
+   "end": 188.07
+  },
+  {
+   "index": 538,
+   "word": "centre",
+   "start": 188.07,
+   "end": 188.27
+  },
+  {
+   "index": 539,
+   "word": "of",
+   "start": 188.27,
+   "end": 188.51
+  },
+  {
+   "index": 540,
+   "word": "the",
+   "start": 188.51,
+   "end": 188.57
+  },
+  {
+   "index": 541,
+   "word": "earth.",
+   "start": 188.57,
+   "end": 188.79
+  },
+  {
+   "index": 542,
+   "word": "Let",
+   "start": 189.27,
+   "end": 189.41
+  },
+  {
+   "index": 543,
+   "word": "me",
+   "start": 189.41,
+   "end": 189.61
+  },
+  {
+   "index": 544,
+   "word": "see:",
+   "start": 189.61,
+   "end": 189.85
+  },
+  {
+   "index": 545,
+   "word": "that",
+   "start": 190.27,
+   "end": 190.43
+  },
+  {
+   "index": 546,
+   "word": "would",
+   "start": 190.43,
+   "end": 190.61
+  },
+  {
+   "index": 547,
+   "word": "be",
+   "start": 190.61,
+   "end": 191.03
+  },
+  {
+   "index": 548,
+   "word": "four",
+   "start": 191.03,
+   "end": 191.89
+  },
+  {
+   "index": 549,
+   "word": "thousand",
+   "start": 191.89,
+   "end": 192.39
+  },
+  {
+   "index": 550,
+   "word": "miles",
+   "start": 192.39,
+   "end": 192.95
+  },
+  {
+   "index": 551,
+   "word": "down,",
+   "start": 192.95,
+   "end": 193.33
+  },
+  {
+   "index": 552,
+   "word": "I",
+   "start": 193.51,
+   "end": 193.53
+  },
+  {
+   "index": 553,
+   "word": "think—”",
+   "start": 193.53,
+   "end": 193.93
+  },
+  {
+   "index": 554,
+   "word": "(for,",
+   "start": 194.63,
+   "end": 194.93
+  },
+  {
+   "index": 555,
+   "word": "you",
+   "start": 194.93,
+   "end": 195.11
+  },
+  {
+   "index": 556,
+   "word": "see,",
+   "start": 195.11,
+   "end": 195.35
+  },
+  {
+   "index": 557,
+   "word": "Alice",
+   "start": 195.77,
+   "end": 195.89
+  },
+  {
+   "index": 558,
+   "word": "had",
+   "start": 195.89,
+   "end": 196.09
+  },
+  {
+   "index": 559,
+   "word": "learnt",
+   "start": 196.09,
+   "end": 196.35
+  },
+  {
+   "index": 560,
+   "word": "several",
+   "start": 196.35,
+   "end": 196.79
+  },
+  {
+   "index": 561,
+   "word": "things",
+   "start": 196.79,
+   "end": 197.17
+  },
+  {
+   "index": 562,
+   "word": "of",
+   "start": 197.17,
+   "end": 197.37
+  },
+  {
+   "index": 563,
+   "word": "this",
+   "start": 197.37,
+   "end": 197.57
+  },
+  {
+   "index": 564,
+   "word": "sort",
+   "start": 197.57,
+   "end": 197.83
+  },
+  {
+   "index": 565,
+   "word": "in",
+   "start": 197.83,
+   "end": 198.07
+  },
+  {
+   "index": 566,
+   "word": "her",
+   "start": 198.07,
+   "end": 198.23
+  },
+  {
+   "index": 567,
+   "word": "lessons",
+   "start": 198.23,
+   "end": 198.53
+  },
+  {
+   "index": 568,
+   "word": "in",
+   "start": 198.53,
+   "end": 198.77
+  },
+  {
+   "index": 569,
+   "word": "the",
+   "start": 198.77,
+   "end": 198.89
+  },
+  {
+   "index": 570,
+   "word": "schoolroom,",
+   "start": 198.89,
+   "end": 199.17
+  },
+  {
+   "index": 571,
+   "word": "and",
+   "start": 199.89,
+   "end": 200.19
+  },
+  {
+   "index": 572,
+   "word": "though",
+   "start": 200.19,
+   "end": 200.49
+  },
+  {
+   "index": 573,
+   "word": "this",
+   "start": 200.49,
+   "end": 200.75
+  },
+  {
+   "index": 574,
+   "word": "was",
+   "start": 200.75,
+   "end": 200.93
+  },
+  {
+   "index": 575,
+   "word": "not",
+   "start": 200.93,
+   "end": 201.23
+  },
+  {
+   "index": 576,
+   "word": "a",
+   "start": 201.23,
+   "end": 201.67
+  },
+  {
+   "index": 577,
+   "word": "very",
+   "start": 201.67,
+   "end": 201.93
+  },
+  {
+   "index": 578,
+   "word": "good",
+   "start": 201.93,
+   "end": 202.19
+  },
+  {
+   "index": 579,
+   "word": "opportunity",
+   "start": 202.19,
+   "end": 202.61
+  },
+  {
+   "index": 580,
+   "word": "for",
+   "start": 202.61,
+   "end": 203.09
+  },
+  {
+   "index": 581,
+   "word": "showing",
+   "start": 203.09,
+   "end": 203.37
+  },
+  {
+   "index": 582,
+   "word": "off",
+   "start": 203.37,
+   "end": 203.53
+  },
+  {
+   "index": 583,
+   "word": "her",
+   "start": 203.53,
+   "end": 203.75
+  },
+  {
+   "index": 584,
+   "word": "knowledge,",
+   "start": 203.75,
+   "end": 204.03
+  },
+  {
+   "index": 585,
+   "word": "as",
+   "start": 204.51,
+   "end": 204.67
+  },
+  {
+   "index": 586,
+   "word": "there",
+   "start": 204.67,
+   "end": 204.83
+  },
+  {
+   "index": 587,
+   "word": "was",
+   "start": 204.83,
+   "end": 204.95
+  },
+  {
+   "index": 588,
+   "word": "no",
+   "start": 204.95,
+   "end": 205.17
+  },
+  {
+   "index": 589,
+   "word": "one",
+   "start": 205.17,
+   "end": 205.31
+  },
+  {
+   "index": 590,
+   "word": "to",
+   "start": 205.31,
+   "end": 205.49
+  },
+  {
+   "index": 591,
+   "word": "listen",
+   "start": 205.49,
+   "end": 205.65
+  },
+  {
+   "index": 592,
+   "word": "to",
+   "start": 205.65,
+   "end": 205.95
+  },
+  {
+   "index": 593,
+   "word": "her,",
+   "start": 205.95,
+   "end": 206.25
+  },
+  {
+   "index": 594,
+   "word": "still",
+   "start": 206.53,
+   "end": 206.73
+  },
+  {
+   "index": 595,
+   "word": "it",
+   "start": 206.73,
+   "end": 206.93
+  },
+  {
+   "index": 596,
+   "word": "was",
+   "start": 206.93,
+   "end": 207.07
+  },
+  {
+   "index": 597,
+   "word": "good",
+   "start": 207.07,
+   "end": 207.25
+  },
+  {
+   "index": 598,
+   "word": "practice",
+   "start": 207.25,
+   "end": 207.69
+  },
+  {
+   "index": 599,
+   "word": "to",
+   "start": 207.69,
+   "end": 207.95
+  },
+  {
+   "index": 600,
+   "word": "say",
+   "start": 207.95,
+   "end": 208.15
+  },
+  {
+   "index": 601,
+   "word": "it",
+   "start": 208.15,
+   "end": 208.29
+  },
+  {
+   "index": 602,
+   "word": "over)",
+   "start": 208.29,
+   "end": 208.57
+  },
+  {
+   "index": 603,
+   "word": "“—yes,",
+   "start": 208.57,
+   "end": 209.39
+  },
+  {
+   "index": 604,
+   "word": "that’s",
+   "start": 209.77,
+   "end": 209.95
+  },
+  {
+   "index": 605,
+   "word": "about",
+   "start": 210.01,
+   "end": 210.25
+  },
+  {
+   "index": 606,
+   "word": "the",
+   "start": 210.25,
+   "end": 210.47
+  },
+  {
+   "index": 607,
+   "word": "right",
+   "start": 210.47,
+   "end": 210.63
+  },
+  {
+   "index": 608,
+   "word": "distance—but",
+   "start": 210.63,
+   "end": 211.97
+  },
+  {
+   "index": 609,
+   "word": "then",
+   "start": 211.97,
+   "end": 212.53
+  },
+  {
+   "index": 610,
+   "word": "I",
+   "start": 212.53,
+   "end": 212.91
+  },
+  {
+   "index": 611,
+   "word": "wonder",
+   "start": 212.91,
+   "end": 213.19
+  },
+  {
+   "index": 612,
+   "word": "what",
+   "start": 213.19,
+   "end": 213.89
+  },
+  {
+   "index": 613,
+   "word": "Latitude",
+   "start": 213.89,
+   "end": 215.01
+  },
+  {
+   "index": 614,
+   "word": "or",
+   "start": 215.01,
+   "end": 215.37
+  },
+  {
+   "index": 615,
+   "word": "Longitude",
+   "start": 215.37,
+   "end": 215.87
+  },
+  {
+   "index": 616,
+   "word": "I’ve",
+   "start": 215.87,
+   "end": 216.09
+  },
+  {
+   "index": 617,
+   "word": "got",
+   "start": 216.09,
+   "end": 216.19
+  },
+  {
+   "index": 618,
+   "word": "to?”",
+   "start": 216.43,
+   "end": 216.87
+  },
+  {
+   "index": 619,
+   "word": "(Alice",
+   "start": 217.77,
+   "end": 218.07
+  },
+  {
+   "index": 620,
+   "word": "had",
+   "start": 218.07,
+   "end": 218.51
+  },
+  {
+   "index": 621,
+   "word": "no",
+   "start": 218.51,
+   "end": 218.87
+  },
+  {
+   "index": 622,
+   "word": "idea",
+   "start": 218.87,
+   "end": 219.25
+  },
+  {
+   "index": 623,
+   "word": "what",
+   "start": 219.25,
+   "end": 219.61
+  },
+  {
+   "index": 624,
+   "word": "Latitude",
+   "start": 219.61,
+   "end": 220.09
+  },
+  {
+   "index": 625,
+   "word": "was,",
+   "start": 220.09,
+   "end": 220.61
+  },
+  {
+   "index": 626,
+   "word": "or",
+   "start": 220.83,
+   "end": 220.93
+  },
+  {
+   "index": 627,
+   "word": "Longitude",
+   "start": 220.93,
+   "end": 221.39
+  },
+  {
+   "index": 628,
+   "word": "either,",
+   "start": 221.39,
+   "end": 221.71
+  },
+  {
+   "index": 629,
+   "word": "but",
+   "start": 221.91,
+   "end": 222.33
+  },
+  {
+   "index": 630,
+   "word": "thought",
+   "start": 222.33,
+   "end": 222.89
+  },
+  {
+   "index": 631,
+   "word": "they",
+   "start": 222.89,
+   "end": 223.15
+  },
+  {
+   "index": 632,
+   "word": "were",
+   "start": 223.15,
+   "end": 223.29
+  },
+  {
+   "index": 633,
+   "word": "nice",
+   "start": 223.29,
+   "end": 223.65
+  },
+  {
+   "index": 634,
+   "word": "grand",
+   "start": 223.81,
+   "end": 224.19
+  },
+  {
+   "index": 635,
+   "word": "words",
+   "start": 224.19,
+   "end": 224.53
+  },
+  {
+   "index": 636,
+   "word": "to",
+   "start": 224.53,
+   "end": 224.85
+  },
+  {
+   "index": 637,
+   "word": "say.)",
+   "start": 224.85,
+   "end": 225.17
+  },
+  {
+   "index": 638,
+   "word": "Presently",
+   "start": 226.61,
+   "end": 227.11
+  },
+  {
+   "index": 639,
+   "word": "she",
+   "start": 227.11,
+   "end": 227.71
+  },
+  {
+   "index": 640,
+   "word": "began",
+   "start": 227.71,
+   "end": 228.01
+  },
+  {
+   "index": 641,
+   "word": "again.",
+   "start": 228.01,
+   "end": 228.43
+  },
+  {
+   "index": 642,
+   "word": "“I",
+   "start": 229.05,
+   "end": 229.27
+  },
+  {
+   "index": 643,
+   "word": "wonder",
+   "start": 229.27,
+   "end": 229.49
+  },
+  {
+   "index": 644,
+   "word": "if",
+   "start": 229.49,
+   "end": 229.79
+  },
+  {
+   "index": 645,
+   "word": "I",
+   "start": 229.79,
+   "end": 229.97
+  },
+  {
+   "index": 646,
+   "word": "shall",
+   "start": 229.97,
+   "end": 230.15
+  },
+  {
+   "index": 647,
+   "word": "fall",
+   "start": 230.15,
+   "end": 230.49
+  },
+  {
+   "index": 648,
+   "word": "right",
+   "start": 230.49,
+   "end": 230.93
+  },
+  {
+   "index": 649,
+   "word": "through",
+   "start": 230.93,
+   "end": 231.29
+  },
+  {
+   "index": 650,
+   "word": "the",
+   "start": 231.29,
+   "end": 231.53
+  },
+  {
+   "index": 651,
+   "word": "earth!",
+   "start": 231.53,
+   "end": 231.79
+  },
+  {
+   "index": 652,
+   "word": "How",
+   "start": 232.19,
+   "end": 232.45
+  },
+  {
+   "index": 653,
+   "word": "funny",
+   "start": 232.45,
+   "end": 232.71
+  },
+  {
+   "index": 654,
+   "word": "it’ll",
+   "start": 232.71,
+   "end": 232.85
+  },
+  {
+   "index": 655,
+   "word": "seem",
+   "start": 232.99,
+   "end": 233.17
+  },
+  {
+   "index": 656,
+   "word": "to",
+   "start": 233.17,
+   "end": 233.31
+  },
+  {
+   "index": 657,
+   "word": "come",
+   "start": 233.31,
+   "end": 233.45
+  },
+  {
+   "index": 658,
+   "word": "out",
+   "start": 233.45,
+   "end": 233.61
+  },
+  {
+   "index": 659,
+   "word": "among",
+   "start": 233.61,
+   "end": 233.79
+  },
+  {
+   "index": 660,
+   "word": "the",
+   "start": 233.79,
+   "end": 233.95
+  },
+  {
+   "index": 661,
+   "word": "people",
+   "start": 233.95,
+   "end": 234.21
+  },
+  {
+   "index": 662,
+   "word": "that",
+   "start": 234.21,
+   "end": 234.41
+  },
+  {
+   "index": 663,
+   "word": "walk",
+   "start": 234.41,
+   "end": 234.63
+  },
+  {
+   "index": 664,
+   "word": "with",
+   "start": 234.63,
+   "end": 234.83
+  },
+  {
+   "index": 665,
+   "word": "their",
+   "start": 234.83,
+   "end": 234.97
+  },
+  {
+   "index": 666,
+   "word": "heads",
+   "start": 234.97,
+   "end": 235.21
+  },
+  {
+   "index": 667,
+   "word": "downwards!",
+   "start": 235.21,
+   "end": 235.75
+  },
+  {
+   "index": 668,
+   "word": "The",
+   "start": 235.75,
+   "end": 236.71
+  },
+  {
+   "index": 669,
+   "word": "Antipathies,",
+   "start": 236.71,
+   "end": 238.09
+  },
+  {
+   "index": 670,
+   "word": "I",
+   "start": 238.15,
+   "end": 238.27
+  },
+  {
+   "index": 671,
+   "word": "think—”",
+   "start": 238.27,
+   "end": 238.59
+  },
+  {
+   "index": 672,
+   "word": "(she",
+   "start": 239.67,
+   "end": 239.73
+  },
+  {
+   "index": 673,
+   "word": "was",
+   "start": 239.73,
+   "end": 240.07
+  },
+  {
+   "index": 674,
+   "word": "rather",
+   "start": 240.07,
+   "end": 240.65
+  },
+  {
+   "index": 675,
+   "word": "glad",
+   "start": 240.65,
+   "end": 241.11
+  },
+  {
+   "index": 676,
+   "word": "there",
+   "start": 241.11,
+   "end": 241.43
+  },
+  {
+   "index": 677,
+   "word": "was",
+   "start": 241.43,
+   "end": 241.71
+  },
+  {
+   "index": 678,
+   "word": "no",
+   "start": 241.71,
+   "end": 242.11
+  },
+  {
+   "index": 679,
+   "word": "one",
+   "start": 242.11,
+   "end": 242.35
+  },
+  {
+   "index": 680,
+   "word": "listening,",
+   "start": 242.35,
+   "end": 242.71
+  },
+  {
+   "index": 681,
+   "word": "this",
+   "start": 242.71,
+   "end": 243.01
+  },
+  {
+   "index": 682,
+   "word": "time,",
+   "start": 243.01,
+   "end": 243.35
+  },
+  {
+   "index": 683,
+   "word": "as",
+   "start": 243.57,
+   "end": 243.79
+  },
+  {
+   "index": 684,
+   "word": "it",
+   "start": 243.79,
+   "end": 244.07
+  },
+  {
+   "index": 685,
+   "word": "didn’t",
+   "start": 244.07,
+   "end": 244.85
+  },
+  {
+   "index": 686,
+   "word": "sound",
+   "start": 244.85,
+   "end": 245.11
+  },
+  {
+   "index": 687,
+   "word": "at",
+   "start": 245.11,
+   "end": 245.31
+  },
+  {
+   "index": 688,
+   "word": "all",
+   "start": 245.31,
+   "end": 245.55
+  },
+  {
+   "index": 689,
+   "word": "the",
+   "start": 245.55,
+   "end": 245.71
+  },
+  {
+   "index": 690,
+   "word": "right",
+   "start": 245.71,
+   "end": 245.95
+  },
+  {
+   "index": 691,
+   "word": "word)",
+   "start": 245.95,
+   "end": 246.37
+  },
+  {
+   "index": 692,
+   "word": "“—but",
+   "start": 247.19,
+   "end": 247.35
+  },
+  {
+   "index": 693,
+   "word": "I",
+   "start": 247.35,
+   "end": 247.75
+  },
+  {
+   "index": 694,
+   "word": "shall",
+   "start": 247.75,
+   "end": 247.89
+  },
+  {
+   "index": 695,
+   "word": "have",
+   "start": 247.89,
+   "end": 248.03
+  },
+  {
+   "index": 696,
+   "word": "to",
+   "start": 248.03,
+   "end": 248.19
+  },
+  {
+   "index": 697,
+   "word": "ask",
+   "start": 248.19,
+   "end": 248.39
+  },
+  {
+   "index": 698,
+   "word": "them",
+   "start": 248.39,
+   "end": 248.61
+  },
+  {
+   "index": 699,
+   "word": "what",
+   "start": 248.61,
+   "end": 248.77
+  },
+  {
+   "index": 700,
+   "word": "the",
+   "start": 248.77,
+   "end": 248.99
+  },
+  {
+   "index": 701,
+   "word": "name",
+   "start": 248.99,
+   "end": 249.11
+  },
+  {
+   "index": 702,
+   "word": "of",
+   "start": 249.11,
+   "end": 249.23
+  },
+  {
+   "index": 703,
+   "word": "the",
+   "start": 249.23,
+   "end": 249.35
+  },
+  {
+   "index": 704,
+   "word": "country",
+   "start": 249.35,
+   "end": 249.59
+  },
+  {
+   "index": 705,
+   "word": "is,",
+   "start": 249.59,
+   "end": 249.85
+  },
+  {
+   "index": 706,
+   "word": "you",
+   "start": 249.91,
+   "end": 249.99
+  },
+  {
+   "index": 707,
+   "word": "know.",
+   "start": 249.99,
+   "end": 250.15
+  },
+  {
+   "index": 708,
+   "word": "Please,",
+   "start": 250.93,
+   "end": 251.19
+  },
+  {
+   "index": 709,
+   "word": "Ma’am,",
+   "start": 251.35,
+   "end": 251.45
+  },
+  {
+   "index": 710,
+   "word": "is",
+   "start": 251.75,
+   "end": 251.87
+  },
+  {
+   "index": 711,
+   "word": "this",
+   "start": 251.87,
+   "end": 252.19
+  },
+  {
+   "index": 712,
+   "word": "New",
+   "start": 252.19,
+   "end": 252.65
+  },
+  {
+   "index": 713,
+   "word": "Zealand",
+   "start": 252.65,
+   "end": 253.03
+  },
+  {
+   "index": 714,
+   "word": "or",
+   "start": 253.03,
+   "end": 253.35
+  },
+  {
+   "index": 715,
+   "word": "Australia?”",
+   "start": 253.35,
+   "end": 253.79
+  },
+  {
+   "index": 716,
+   "word": "(and",
+   "start": 254.45,
+   "end": 254.83
+  },
+  {
+   "index": 717,
+   "word": "she",
+   "start": 254.83,
+   "end": 255.19
+  },
+  {
+   "index": 718,
+   "word": "tried",
+   "start": 255.19,
+   "end": 255.47
+  },
+  {
+   "index": 719,
+   "word": "to",
+   "start": 255.47,
+   "end": 255.85
+  },
+  {
+   "index": 720,
+   "word": "curtsey",
+   "start": 255.85,
+   "end": 256.17
+  },
+  {
+   "index": 721,
+   "word": "as",
+   "start": 256.17,
+   "end": 256.39
+  },
+  {
+   "index": 722,
+   "word": "she",
+   "start": 256.39,
+   "end": 256.55
+  },
+  {
+   "index": 723,
+   "word": "spoke—fancy",
+   "start": 256.55,
+   "end": 257.71
+  },
+  {
+   "index": 724,
+   "word": "curtseying",
+   "start": 257.71,
+   "end": 258.55
+  },
+  {
+   "index": 725,
+   "word": "as",
+   "start": 258.55,
+   "end": 258.95
+  },
+  {
+   "index": 726,
+   "word": "you’re",
+   "start": 258.95,
+   "end": 259.19
+  },
+  {
+   "index": 727,
+   "word": "falling",
+   "start": 259.19,
+   "end": 259.41
+  },
+  {
+   "index": 728,
+   "word": "through",
+   "start": 259.41,
+   "end": 259.73
+  },
+  {
+   "index": 729,
+   "word": "the",
+   "start": 259.73,
+   "end": 259.93
+  },
+  {
+   "index": 730,
+   "word": "air!",
+   "start": 259.93,
+   "end": 260.13
+  },
+  {
+   "index": 731,
+   "word": "Do",
+   "start": 260.65,
+   "end": 260.79
+  },
+  {
+   "index": 732,
+   "word": "you",
+   "start": 260.79,
+   "end": 260.89
+  },
+  {
+   "index": 733,
+   "word": "think",
+   "start": 260.89,
+   "end": 261.01
+  },
+  {
+   "index": 734,
+   "word": "you",
+   "start": 261.01,
+   "end": 261.23
+  },
+  {
+   "index": 735,
+   "word": "could",
+   "start": 261.23,
+   "end": 261.41
+  },
+  {
+   "index": 736,
+   "word": "manage",
+   "start": 261.41,
+   "end": 261.67
+  },
+  {
+   "index": 737,
+   "word": "it?)",
+   "start": 261.67,
+   "end": 261.91
+  }
+ ]
+}

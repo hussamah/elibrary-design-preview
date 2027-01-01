@@ -25,7 +25,9 @@ class S {
   String get noResults => ar ? 'ماكو كتب هنا' : 'No books here';
 
   String get changeCover => ar ? 'تغيير الغلاف' : 'Change cover';
-  String get changeCoverSub => ar ? 'اختار صورة غلاف من جهازك أو من النماذج' : 'Pick a cover from your device or samples';
+  String get changeCoverSub => ar
+      ? 'اختار صورة غلاف من جهازك أو من النماذج'
+      : 'Pick a cover from your device or samples';
   String get fromDevice => ar ? 'من الجهاز' : 'From device';
   String get sampleCovers => ar ? 'أغلفة نموذجية' : 'Sample covers';
   String get openBook => ar ? 'فتح الكتاب' : 'Open book';
@@ -33,10 +35,6 @@ class S {
   String get cancel => ar ? 'إلغاء' : 'Cancel';
 
   String get addBook => ar ? 'إضافة كتاب' : 'Add a book';
-  String get addBookSub => ar ? 'PDF أو صور صفحات ممسوحة' : 'PDF or scanned page images';
-  String get pickPdf => ar ? 'ملف PDF' : 'PDF file';
-  String get pickImages => ar ? 'صور صفحات' : 'Page images';
-
   String get previewBadge => ar ? 'نموذج تصميم' : 'Design preview';
 
   // Reader
@@ -44,7 +42,9 @@ class S {
   String get display => ar ? 'العرض' : 'Display';
   String get editText => ar ? 'تعديل النص' : 'Edit text';
   String get bookmark => ar ? 'إشارة مرجعية' : 'Bookmark';
-  String get chapter => ar ? 'الفصل الأول · النزول في جحر الأرنب' : 'Chapter One · Down the Rabbit-Hole';
+  String get chapter => ar
+      ? 'الفصل الأول · النزول في جحر الأرنب'
+      : 'Chapter One · Down the Rabbit-Hole';
   String get chapterShort => ar ? 'الفصل الأول' : 'Chapter One';
 
   String get readingTheme => ar ? 'خلفية القراءة' : 'Reading background';
@@ -70,16 +70,22 @@ class S {
   String get addAudio => ar ? 'إضافة صوت' : 'Add audio';
   String get addPicture => ar ? 'إضافة صورة' : 'Add picture';
   String get addTask => ar ? 'إضافة مهمة' : 'Add task';
-  String get selectHint => ar ? 'اضغط على كلمة وحدد النص ثم اختر التنسيق' : 'Tap a word, extend the selection, then format';
+  String get selectHint => ar
+      ? 'اضغط على كلمة وحدد النص ثم اختر التنسيق'
+      : 'Tap a word, extend the selection, then format';
   String get editDone => ar ? 'إنهاء التعديل' : 'Finish editing';
-  String get mockNote => ar ? 'هذا نموذج تصميم، الزر للعرض فقط' : 'Design mockup: this button is for display only';
+  String get mockNote => ar
+      ? 'هذا نموذج تصميم، الزر للعرض فقط'
+      : 'Design mockup: this button is for display only';
 
   // Other tabs
   String get homeGreeting => ar ? 'أهلاً حسام' : 'Hello Hussam';
   String get continueReading => ar ? 'كمّل القراءة' : 'Continue reading';
   String get dailyGoal => ar ? 'هدف اليوم' : 'Daily goal';
   String get minutes => ar ? 'دقيقة' : 'min';
-  String get comingSoon => ar ? 'هاي الشاشة راح تنبني بالمراحل الجاية' : 'This screen will be built in the next phases';
+  String get comingSoon => ar
+      ? 'هاي الشاشة راح تنبني بالمراحل الجاية'
+      : 'This screen will be built in the next phases';
   String get language => ar ? 'لغة الواجهة' : 'Interface language';
   String get vocab => ar ? 'دفتر المفردات' : 'Vocabulary notebook';
   String get shelves => ar ? 'الرفوف والمجموعات' : 'Shelves & collections';

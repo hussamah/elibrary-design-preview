@@ -48,7 +48,10 @@ class ShelfRow extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.black.withValues(alpha: 0.45), Colors.black.withValues(alpha: 0)],
+                      colors: [
+                        Colors.black.withValues(alpha: 0.45),
+                        Colors.black.withValues(alpha: 0),
+                      ],
                     ),
                   ),
                 ),
@@ -61,29 +64,41 @@ class ShelfRow extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: LayoutBuilder(builder: (context, constraints) {
-                      final rnd = math.Random(seed * 31 + 7);
-                      // Keep the same book size on a partially filled last shelf.
-                      final slot = math.max(1.0, math.min(bookWidth + 10, constraints.maxWidth / math.max(1, books.length)));
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (final b in books)
-                            _StandingBook(
-                              key: ValueKey(b.id),
-                              book: b,
-                              slotWidth: slot,
-                              width: (slot - 7) * (0.90 + rnd.nextDouble() * 0.10),
-                              height: bookHeight * (0.90 + rnd.nextDouble() * 0.10),
-                              lean: (rnd.nextDouble() - 0.5) * 0.055,
-                              angle: 0.43 + rnd.nextDouble() * 0.10,
-                              thickness: 0.27 + rnd.nextDouble() * 0.09,
-                              onTap: () => onTap(b),
-                              onLongPress: () => onLongPress(b),
-                            ),
-                        ],
-                      );
-                    }),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final rnd = math.Random(seed * 31 + 7);
+                        // Keep the same book size on a partially filled last shelf.
+                        final slot = math.max(
+                          1.0,
+                          math.min(
+                            bookWidth + 10,
+                            constraints.maxWidth / math.max(1, books.length),
+                          ),
+                        );
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final b in books)
+                              _StandingBook(
+                                key: ValueKey(b.id),
+                                book: b,
+                                slotWidth: slot,
+                                width:
+                                    (slot - 7) *
+                                    (0.90 + rnd.nextDouble() * 0.10),
+                                height:
+                                    bookHeight *
+                                    (0.90 + rnd.nextDouble() * 0.10),
+                                lean: (rnd.nextDouble() - 0.5) * 0.055,
+                                angle: 0.43 + rnd.nextDouble() * 0.10,
+                                thickness: 0.27 + rnd.nextDouble() * 0.09,
+                                onTap: () => onTap(b),
+                                onLongPress: () => onLongPress(b),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -129,10 +144,22 @@ class _StandingBookState extends State<_StandingBook> {
 
   Matrix4 _face(List<double> o, List<double> u, List<double> v) {
     return Matrix4.fromList(<double>[
-      u[0], u[1], u[2], 0,
-      v[0], v[1], v[2], 0,
-      0, 0, 1, 0,
-      o[0], o[1], o[2], 1,
+      u[0],
+      u[1],
+      u[2],
+      0,
+      v[0],
+      v[1],
+      v[2],
+      0,
+      0,
+      0,
+      1,
+      0,
+      o[0],
+      o[1],
+      o[2],
+      1,
     ]);
   }
 
@@ -167,7 +194,10 @@ class _StandingBookState extends State<_StandingBook> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.7),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  width: 0.7,
+                ),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -230,12 +260,20 @@ class _StandingBookState extends State<_StandingBook> {
                   ..multiply(Matrix4.rotationY(yaw))
                   ..multiply(Matrix4.translationValues(-w / 2, -h / 2, 0));
 
-                final transformed = [for (final f in faceMatrices) Matrix4.copy(scene)..multiply(f)];
+                final transformed = [
+                  for (final f in faceMatrices)
+                    Matrix4.copy(scene)..multiply(f),
+                ];
                 var minX = double.infinity, maxX = -double.infinity;
                 var minY = double.infinity, maxY = -double.infinity;
                 for (var i = 0; i < transformed.length; i++) {
                   final fs = faceSizes[i];
-                  for (final p in [Offset.zero, Offset(fs.width, 0), Offset(0, fs.height), Offset(fs.width, fs.height)]) {
+                  for (final p in [
+                    Offset.zero,
+                    Offset(fs.width, 0),
+                    Offset(0, fs.height),
+                    Offset(fs.width, fs.height),
+                  ]) {
                     final q = _project(transformed[i], p.dx, p.dy);
                     minX = math.min(minX, q.dx);
                     maxX = math.max(maxX, q.dx);
@@ -245,11 +283,15 @@ class _StandingBookState extends State<_StandingBook> {
                 }
 
                 // Fit within the slot, including the area needed for a lift.
-                final fit = math.min(1.0, math.min((boxW - 3) / (maxX - minX), h / (maxY - minY)));
+                final fit = math.min(
+                  1.0,
+                  math.min((boxW - 3) / (maxX - minX), h / (maxY - minY)),
+                );
                 final shownW = (maxX - minX) * fit;
                 final dx = (boxW - shownW) / 2 - minX * fit;
                 final dy = boxH - maxY * fit - 5 * lift;
-                final outer = Matrix4.translationValues(dx, dy, 0)..multiply(Matrix4.diagonal3Values(fit, fit, 1));
+                final outer = Matrix4.translationValues(dx, dy, 0)
+                  ..multiply(Matrix4.diagonal3Values(fit, fit, 1));
 
                 return Stack(
                   clipBehavior: Clip.none,
@@ -282,7 +324,9 @@ class _StandingBookState extends State<_StandingBook> {
                       bottom: -7,
                       width: shownW + 6,
                       height: 13,
-                      child: const IgnorePointer(child: CustomPaint(painter: _ContactShadowPainter())),
+                      child: const IgnorePointer(
+                        child: CustomPaint(painter: _ContactShadowPainter()),
+                      ),
                     ),
                     for (var i = 0; i < faces.length; i++)
                       Positioned(
@@ -291,7 +335,8 @@ class _StandingBookState extends State<_StandingBook> {
                         width: faceSizes[i].width,
                         height: faceSizes[i].height,
                         child: Transform(
-                          transform: Matrix4.copy(outer)..multiply(transformed[i]),
+                          transform: Matrix4.copy(outer)
+                            ..multiply(transformed[i]),
                           child: faces[i],
                         ),
                       ),
@@ -320,7 +365,12 @@ class _SpinePainter extends CustomPainter {
       ..moveTo(0, 1.5)
       ..quadraticBezierTo(size.width * 0.5, -0.5, size.width, 0)
       ..lineTo(size.width, size.height)
-      ..quadraticBezierTo(size.width * 0.4, size.height + 0.5, 0, size.height - 1.5)
+      ..quadraticBezierTo(
+        size.width * 0.4,
+        size.height + 0.5,
+        0,
+        size.height - 1.5,
+      )
       ..close();
     canvas.save();
     canvas.clipPath(path);
@@ -334,7 +384,15 @@ class _SpinePainter extends CustomPainter {
     );
     final band = Paint()..color = c.ink.withValues(alpha: 0.48);
     for (final y in [0.09, 0.12, 0.87, 0.90]) {
-      canvas.drawRect(Rect.fromLTWH(0, size.height * y, size.width, math.max(0.8, size.height * 0.009)), band);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          0,
+          size.height * y,
+          size.width,
+          math.max(0.8, size.height * 0.009),
+        ),
+        band,
+      );
     }
     canvas.restore();
   }
@@ -352,14 +410,24 @@ class _PageEdgesPainter extends CustomPainter {
     final r = Offset.zero & size;
     canvas.drawRect(r, Paint()..color = Color.lerp(c.c1, Colors.black, 0.25)!);
     final board = (size.height * 0.11).clamp(1.2, 3.0);
-    final paper = Rect.fromLTRB(size.width * 0.025, board, size.width - 1.2, size.height - board);
+    final paper = Rect.fromLTRB(
+      size.width * 0.025,
+      board,
+      size.width - 1.2,
+      size.height - board,
+    );
     canvas.drawRect(
       paper,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [Color(0xFFB9AA8D), Color(0xFFF1E7D0), Color(0xFFE4D8BE), Color(0xFFF8F0DF)],
+          colors: [
+            Color(0xFFB9AA8D),
+            Color(0xFFF1E7D0),
+            Color(0xFFE4D8BE),
+            Color(0xFFF8F0DF),
+          ],
           stops: [0, 0.18, 0.7, 1],
         ).createShader(paper),
     );
@@ -378,7 +446,8 @@ class _PageEdgesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PageEdgesPainter oldDelegate) => oldDelegate.c != c;
+  bool shouldRepaint(covariant _PageEdgesPainter oldDelegate) =>
+      oldDelegate.c != c;
 }
 
 class _ContactShadowPainter extends CustomPainter {
@@ -434,7 +503,10 @@ class WoodPlank extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.black.withValues(alpha: 0.55), Colors.black.withValues(alpha: 0)],
+              colors: [
+                Colors.black.withValues(alpha: 0.55),
+                Colors.black.withValues(alpha: 0),
+              ],
             ),
           ),
         ),
@@ -476,7 +548,12 @@ class _WoodPainter extends CustomPainter {
       var x = 0.0;
       while (x < size.width) {
         final nx = x + 30 + rnd.nextDouble() * 60;
-        path.quadraticBezierTo(x + (nx - x) / 2, y + (rnd.nextDouble() - 0.5) * 3, nx, y + (rnd.nextDouble() - 0.5) * 1.5);
+        path.quadraticBezierTo(
+          x + (nx - x) / 2,
+          y + (rnd.nextDouble() - 0.5) * 3,
+          nx,
+          y + (rnd.nextDouble() - 0.5) * 1.5,
+        );
         x = nx;
       }
       canvas.drawPath(path, grain);
@@ -495,5 +572,6 @@ class _WoodPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WoodPainter oldDelegate) => oldDelegate.top != top;
+  bool shouldRepaint(covariant _WoodPainter oldDelegate) =>
+      oldDelegate.top != top;
 }

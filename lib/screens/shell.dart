@@ -30,8 +30,16 @@ class _ShellState extends State<Shell> {
               duration: const Duration(milliseconds: 250),
               child: switch (_tab) {
                 0 => const LibraryScreen(key: ValueKey('lib')),
-                1 => _SimpleTab(key: const ValueKey('add'), title: s.add, icon: Icons.add_circle_outline_rounded),
-                2 => _SimpleTab(key: const ValueKey('stats'), title: s.stats, icon: Icons.insights_rounded),
+                1 => _SimpleTab(
+                  key: const ValueKey('add'),
+                  title: s.add,
+                  icon: Icons.add_circle_outline_rounded,
+                ),
+                2 => _SimpleTab(
+                  key: const ValueKey('stats'),
+                  title: s.stats,
+                  icon: Icons.insights_rounded,
+                ),
                 _ => const _MoreTab(key: ValueKey('more')),
               },
             ),
@@ -55,7 +63,11 @@ class _ShellState extends State<Shell> {
 }
 
 class _TopNav extends StatelessWidget {
-  const _TopNav({required this.index, required this.labels, required this.onChanged});
+  const _TopNav({
+    required this.index,
+    required this.labels,
+    required this.onChanged,
+  });
   final int index;
   final List<String> labels;
   final ValueChanged<int> onChanged;
@@ -74,7 +86,13 @@ class _TopNav extends StatelessWidget {
             color: const Color(0xFF16202C).withValues(alpha: 0.78),
             borderRadius: BorderRadius.circular(30),
             border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -92,11 +110,15 @@ class _TopNav extends StatelessWidget {
                         curve: Curves.easeOutCubic,
                         height: 40,
                         constraints: const BoxConstraints(minWidth: 52),
-                        padding: EdgeInsets.symmetric(horizontal: w < 380 ? 14 : 20),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: w < 380 ? 14 : 20,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
-                          color: index == i ? const Color(0xFF2B3949) : Colors.transparent,
+                          color: index == i
+                              ? const Color(0xFF2B3949)
+                              : Colors.transparent,
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
@@ -105,8 +127,12 @@ class _TopNav extends StatelessWidget {
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: index == i ? FontWeight.w800 : FontWeight.w600,
-                              color: index == i ? T.sky : const Color(0xFFD5DCE4),
+                              fontWeight: index == i
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: index == i
+                                  ? T.sky
+                                  : const Color(0xFFD5DCE4),
                             ),
                           ),
                         ),
@@ -139,9 +165,20 @@ class _SimpleTab extends StatelessWidget {
         children: [
           Icon(icon, size: 56, color: T.sky),
           const SizedBox(height: 14),
-          Text(title, style: const TextStyle(color: T.textOnNavy, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: T.textOnNavy,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(s.comingSoon, textAlign: TextAlign.center, style: const TextStyle(color: T.mutedOnNavy)),
+          Text(
+            s.comingSoon,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: T.mutedOnNavy),
+          ),
         ],
       ),
     );
@@ -164,18 +201,42 @@ class _MoreTab extends StatelessWidget {
     return Container(
       color: T.navy,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 84, 20, 40),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          MediaQuery.paddingOf(context).top + 84,
+          20,
+          40,
+        ),
         children: [
-          Text(s.more, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: T.textOnNavy)),
+          Text(
+            s.more,
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              color: T.textOnNavy,
+            ),
+          ),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: T.navyCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: T.navyLine)),
+            decoration: BoxDecoration(
+              color: T.navyCard,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: T.navyLine),
+            ),
             child: Row(
               children: [
                 const Icon(Icons.language_rounded, color: T.sky),
                 const SizedBox(width: 12),
-                Expanded(child: Text(s.language, style: const TextStyle(color: T.textOnNavy, fontWeight: FontWeight.w700))),
+                Expanded(
+                  child: Text(
+                    s.language,
+                    style: const TextStyle(
+                      color: T.textOnNavy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
                 SegmentedButton<bool>(
                   segments: const [
                     ButtonSegment(value: true, label: Text('عربي')),
@@ -199,12 +260,24 @@ class _MoreTab extends StatelessWidget {
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: T.navyCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: T.navyLine)),
+              decoration: BoxDecoration(
+                color: T.navyCard,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: T.navyLine),
+              ),
               child: Row(
                 children: [
                   Icon(it.$1, color: T.sky),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(it.$2, style: const TextStyle(color: T.textOnNavy, fontWeight: FontWeight.w700))),
+                  Expanded(
+                    child: Text(
+                      it.$2,
+                      style: const TextStyle(
+                        color: T.textOnNavy,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                   const Icon(Icons.chevron_right_rounded, color: T.mutedOnNavy),
                 ],
               ),

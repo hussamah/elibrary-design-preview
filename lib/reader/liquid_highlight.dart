@@ -13,7 +13,8 @@ class _Scope extends InheritedWidget {
   final _Registry registry;
 
   @override
-  bool updateShouldNotify(covariant _Scope oldWidget) => oldWidget.registry != registry;
+  bool updateShouldNotify(covariant _Scope oldWidget) =>
+      oldWidget.registry != registry;
 }
 
 class HighlightTextProbe extends StatelessWidget {
@@ -38,7 +39,10 @@ class HighlightTextProbe extends StatelessWidget {
     if (scope == null) return child;
     return _Probe(
       registry: scope.registry,
-      span: TextSpan(style: DefaultTextStyle.of(context).style, children: [span]),
+      span: TextSpan(
+        style: DefaultTextStyle.of(context).style,
+        children: [span],
+      ),
       align: align,
       ranges: ranges,
       fontSize: fontSize,
@@ -81,7 +85,13 @@ class _Probe extends SingleChildRenderObjectWidget {
 }
 
 class _RenderProbe extends RenderProxyBox {
-  _RenderProbe(this.registry, this.span, this.align, this.ranges, this.fontSize);
+  _RenderProbe(
+    this.registry,
+    this.span,
+    this.align,
+    this.ranges,
+    this.fontSize,
+  );
   _Registry registry;
   InlineSpan span;
   TextAlign align;
@@ -114,10 +124,15 @@ class _RenderProbe extends RenderProxyBox {
       return true;
     });
     if (notes > 0) {
-      tp.setPlaceholderDimensions(List.filled(notes, const PlaceholderDimensions(
-        size: Size(30, 26),
-        alignment: PlaceholderAlignment.middle,
-      )));
+      tp.setPlaceholderDimensions(
+        List.filled(
+          notes,
+          const PlaceholderDimensions(
+            size: Size(30, 26),
+            alignment: PlaceholderAlignment.middle,
+          ),
+        ),
+      );
     }
     tp.layout(minWidth: size.width, maxWidth: size.width);
     final boxes = tp.getBoxesForSelection(
@@ -135,7 +150,10 @@ class _RenderProbe extends RenderProxyBox {
         rect = rect.expandToInclude(r);
       }
     }
-    final baseline = tp.getOffsetForCaret(TextPosition(offset: range.$1), Rect.zero);
+    final baseline = tp.getOffsetForCaret(
+      TextPosition(offset: range.$1),
+      Rect.zero,
+    );
     final metrics = tp.computeLineMetrics();
     var centerY = rect.center.dy;
     if (metrics.isNotEmpty) {
@@ -189,7 +207,8 @@ class LiquidHighlightPage extends StatefulWidget {
   State<LiquidHighlightPage> createState() => _LiquidHighlightPageState();
 }
 
-class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTickerProviderStateMixin {
+class _LiquidHighlightPageState extends State<LiquidHighlightPage>
+    with SingleTickerProviderStateMixin {
   final _Registry _registry = _Registry();
   late final AnimationController _anim;
   final _repaint = _Repaint();
@@ -205,7 +224,11 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 230), value: 1);
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 230),
+      value: 1,
+    );
     _anim.addListener(_repaint.tick);
   }
 
@@ -222,13 +245,22 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
       if (from == null) return const [];
       final e = _ease(t);
       final c = from.center;
-      final r = Rect.fromCenter(center: c, width: from.width * (1 - .35 * e), height: from.height * (1 - .2 * e));
+      final r = Rect.fromCenter(
+        center: c,
+        width: from.width * (1 - .35 * e),
+        height: from.height * (1 - .2 * e),
+      );
       return [_Blob(r, _startOpacity * (1 - e))];
     }
 
     if (from == null) {
       final e = _ease(t);
-      final r = Rect.fromLTRB(to.left, to.top, _lerp(to.left, to.right, .35 + .65 * e), to.bottom);
+      final r = Rect.fromLTRB(
+        to.left,
+        to.top,
+        _lerp(to.left, to.right, .35 + .65 * e),
+        to.bottom,
+      );
       return [_Blob(r, e)];
     }
 
@@ -237,15 +269,32 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
       final out = _ease(t / .72);
       final inc = _ease((t - .28) / .72);
       final oldRect = forward
-          ? Rect.fromLTRB(_lerp(from.left, from.right + 5, out), from.top, from.right + 5 * out, from.bottom)
-          : Rect.fromLTRB(from.left - 5 * out, from.top, _lerp(from.right, from.left - 5, out), from.bottom);
+          ? Rect.fromLTRB(
+              _lerp(from.left, from.right + 5, out),
+              from.top,
+              from.right + 5 * out,
+              from.bottom,
+            )
+          : Rect.fromLTRB(
+              from.left - 5 * out,
+              from.top,
+              _lerp(from.right, from.left - 5, out),
+              from.bottom,
+            );
       final newRect = forward
-          ? Rect.fromLTRB(to.left - 4 * (1 - inc), to.top, _lerp(to.left - 4, to.right, inc), to.bottom)
-          : Rect.fromLTRB(_lerp(to.right + 4, to.left, inc), to.top, to.right + 4 * (1 - inc), to.bottom);
-      return [
-        _Blob(oldRect, 1 - out),
-        _Blob(newRect, inc),
-      ];
+          ? Rect.fromLTRB(
+              to.left - 4 * (1 - inc),
+              to.top,
+              _lerp(to.left - 4, to.right, inc),
+              to.bottom,
+            )
+          : Rect.fromLTRB(
+              _lerp(to.right + 4, to.left, inc),
+              to.top,
+              to.right + 4 * (1 - inc),
+              to.bottom,
+            );
+      return [_Blob(oldRect, 1 - out), _Blob(newRect, inc)];
     }
 
     final lead = _ease(t / .7);
@@ -259,7 +308,17 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
     final top = _lerp(from.top, to.top, vertical);
     final bottom = _lerp(from.bottom, to.bottom, vertical);
     final inset = (bottom - top) * stretch / 2;
-    return [_Blob(Rect.fromLTRB(math.min(left, right), top + inset, math.max(left, right), bottom - inset), 1)];
+    return [
+      _Blob(
+        Rect.fromLTRB(
+          math.min(left, right),
+          top + inset,
+          math.max(left, right),
+          bottom - inset,
+        ),
+        1,
+      ),
+    ];
   }
 
   Rect? _currentRect() {
@@ -280,7 +339,8 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
 
   void _measure() {
     final ancestor = context.findRenderObject();
-    if (ancestor is! RenderBox || !ancestor.attached || !ancestor.hasSize) return;
+    if (ancestor is! RenderBox || !ancestor.attached || !ancestor.hasSize)
+      return;
     final word = widget.activeWord;
     Rect? target;
     if (word != null) {
@@ -294,7 +354,9 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
     final targetWord = target == null ? null : word;
 
     if (targetWord == _word) {
-      if (target != null && _to != null && (target.topLeft - _to!.topLeft).distance < .4 &&
+      if (target != null &&
+          _to != null &&
+          (target.topLeft - _to!.topLeft).distance < .4 &&
           (target.bottomRight - _to!.bottomRight).distance < .4) {
         return;
       }
@@ -315,8 +377,11 @@ class _LiquidHighlightPageState extends State<LiquidHighlightPage> with SingleTi
     _from = current;
     _to = target;
     _startOpacity = 1;
-    _wrap = current != null && target != null &&
-        (current.center.dy - target.center.dy).abs() > math.min(current.height, target.height) * .55;
+    _wrap =
+        current != null &&
+        target != null &&
+        (current.center.dy - target.center.dy).abs() >
+            math.min(current.height, target.height) * .55;
 
     if (target == null && current == null) {
       _visible = false;
@@ -366,7 +431,8 @@ class _Repaint extends ChangeNotifier {
 }
 
 class _LiquidPainter extends CustomPainter {
-  _LiquidPainter(this.state, this.color, Listenable repaint) : super(repaint: repaint);
+  _LiquidPainter(this.state, this.color, Listenable repaint)
+    : super(repaint: repaint);
   final _LiquidHighlightPageState state;
   final Color color;
 
@@ -375,7 +441,10 @@ class _LiquidPainter extends CustomPainter {
     for (final blob in state._blobs()) {
       final r = blob.rect;
       if (blob.opacity <= .005 || r.width <= .1 || r.height <= .1) continue;
-      final rr = RRect.fromRectAndRadius(r, Radius.circular(math.min(r.height / 2, r.width / 2)));
+      final rr = RRect.fromRectAndRadius(
+        r,
+        Radius.circular(math.min(r.height / 2, r.width / 2)),
+      );
       canvas.drawRRect(
         rr,
         Paint()
@@ -393,5 +462,6 @@ class _LiquidPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LiquidPainter oldDelegate) => oldDelegate.color != color || oldDelegate.state != state;
+  bool shouldRepaint(covariant _LiquidPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.state != state;
 }

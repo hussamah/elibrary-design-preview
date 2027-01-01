@@ -35,9 +35,12 @@ class PageCurlView extends StatefulWidget {
 
 enum _Dir { none, next, prev }
 
-class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
+class PageCurlViewState extends State<PageCurlView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 620),
+  );
 
   _Dir _dir = _Dir.none;
   bool _cornerBottom = true;
@@ -103,7 +106,8 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
   bool get isBusy => _busy || _dragging;
   bool get _busy => _settling || _anim.isAnimating;
 
-  Offset _corner(_Dir d, bool bottom, Size s) => Offset(d == _Dir.next ? s.width : 0, bottom ? s.height : 0);
+  Offset _corner(_Dir d, bool bottom, Size s) =>
+      Offset(d == _Dir.next ? s.width : 0, bottom ? s.height : 0);
 
   /// The dragged corner travels beyond the far edge so the whole page leaves;
   /// the painted curl itself is clipped to the page.
@@ -118,7 +122,8 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
     _pointer = e.pointer;
     _start = p;
     _startGlobal = e.position;
-    _velocity = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+    _velocity = VelocityTracker.withKind(e.kind)
+      ..addPosition(e.timeStamp, e.position);
   }
 
   void _move(PointerMoveEvent e) {
@@ -128,14 +133,16 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
 
     if (!_dragging) {
       if (delta.distance < _threshold) return;
-      if (delta.dx.abs() < _threshold || delta.dx.abs() <= delta.dy.abs() * 1.3) {
+      if (delta.dx.abs() < _threshold ||
+          delta.dx.abs() <= delta.dy.abs() * 1.3) {
         _pointer = null;
         return;
       }
       final fromRight = _start.dx >= _size.width * (1 - _edge);
       final fromLeft = _start.dx <= _size.width * _edge;
       _Dir dir = _Dir.none;
-      if (fromRight && delta.dx < 0 && widget.index < widget.pages.length - 1) dir = _Dir.next;
+      if (fromRight && delta.dx < 0 && widget.index < widget.pages.length - 1)
+        dir = _Dir.next;
       if (fromLeft && delta.dx > 0 && widget.index > 0) dir = _Dir.prev;
       if (dir == _Dir.none) {
         _pointer = null;
@@ -198,7 +205,8 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
       setState(() => _dir = _Dir.none);
       if (complete && widget.index == fromIndex) {
         final next = dir == _Dir.next ? fromIndex + 1 : fromIndex - 1;
-        if (next >= 0 && next < widget.pages.length) widget.onIndexChanged(next);
+        if (next >= 0 && next < widget.pages.length)
+          widget.onIndexChanged(next);
       }
     };
     _anim.duration = const Duration(milliseconds: 620);
@@ -218,102 +226,126 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
     _settle(true, arc: -_size.height * 0.14);
   }
 
-  void _onTapUp(TapUpDetails e) {
+  void cancelForJump() {
+    _anim.stop();
+    _afterAnim = null;
+    _settling = false;
+    _dragging = false;
+    _pointer = null;
+    if (_dir != _Dir.none) setState(() => _dir = _Dir.none);
+  }
+
+  void handleContentTap(Offset globalPosition) {
+    final box = context.findRenderObject();
+    if (box is RenderBox) _handleTap(box.globalToLocal(globalPosition));
+  }
+
+  void _onTapUp(TapUpDetails e) => _handleTap(e.localPosition);
+
+  void _handleTap(Offset localPosition) {
     if (_busy || _dragging) return;
-    final x = e.localPosition.dx;
+    final x = localPosition.dx;
     final w = _size.width;
     if (!widget.enabled) {
       widget.onTapCenter?.call();
       return;
     }
     if (x < w * 0.16) {
-      turn(true);
-    } else if (x > w * 0.84) {
       turn(false);
+    } else if (x > w * 0.84) {
+      turn(true);
     } else {
       widget.onTapCenter?.call();
     }
   }
 
   Widget _page(int k) => Positioned.fill(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.radius),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6))],
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(widget.radius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(widget.radius),
-            child: widget.pages[k],
-          ),
-        ),
-      );
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: widget.pages[k],
+      ),
+    ),
+  );
 
   Widget _clipped(int k, bool keepPositive) => Positioned.fill(
-        child: ClipPath(
-          clipper: _FoldClipper(
-            touch: _touch,
-            corner: _corner(_dir, _cornerBottom, _size),
-            keepPositive: keepPositive,
-            radius: widget.radius,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(widget.radius),
-            child: widget.pages[k],
-          ),
-        ),
-      );
+    child: ClipPath(
+      clipper: _FoldClipper(
+        touch: _touch,
+        corner: _corner(_dir, _cornerBottom, _size),
+        keepPositive: keepPositive,
+        radius: widget.radius,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: widget.pages[k],
+      ),
+    ),
+  );
 
   Widget _overlay() => Positioned.fill(
-        child: IgnorePointer(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(widget.radius),
-            child: CustomPaint(
-              painter: _CurlOverlayPainter(
-                touch: _touch,
-                corner: _corner(_dir, _cornerBottom, _size),
-                backColor: widget.backColor,
-              ),
-            ),
+    child: IgnorePointer(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: CustomPaint(
+          painter: _CurlOverlayPainter(
+            touch: _touch,
+            corner: _corner(_dir, _cornerBottom, _size),
+            backColor: widget.backColor,
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      _size = Size(box.maxWidth, box.maxHeight);
-      final i = widget.index;
-      final pages = widget.pages;
-      final children = <Widget>[];
-      if (_dir == _Dir.none) {
-        children.add(_page(i));
-      } else if (_dir == _Dir.next) {
-        if (i + 1 < pages.length) children.add(_page(i + 1));
-        // flat part of the current page: away from the corner
-        children.add(_clipped(i, true));
-        children.add(_overlay());
-      } else {
-        children.add(_page(i));
-        if (i - 1 >= 0) {
-          // the returning previous page: its corner-side part lies flat
-          children.add(_clipped(i - 1, false));
+    return LayoutBuilder(
+      builder: (context, box) {
+        _size = Size(box.maxWidth, box.maxHeight);
+        final i = widget.index;
+        final pages = widget.pages;
+        final children = <Widget>[];
+        if (_dir == _Dir.none) {
+          children.add(_page(i));
+        } else if (_dir == _Dir.next) {
+          if (i + 1 < pages.length) children.add(_page(i + 1));
+          // flat part of the current page: away from the corner
+          children.add(_clipped(i, true));
           children.add(_overlay());
+        } else {
+          children.add(_page(i));
+          if (i - 1 >= 0) {
+            // the returning previous page: its corner-side part lies flat
+            children.add(_clipped(i - 1, false));
+            children.add(_overlay());
+          }
         }
-      }
 
-      return Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _down,
-        onPointerMove: _move,
-        onPointerUp: _up,
-        onPointerCancel: _cancel,
-        child: GestureDetector(
+        return Listener(
           behavior: HitTestBehavior.opaque,
-          onTapUp: _onTapUp,
-          child: Stack(clipBehavior: Clip.none, children: children),
-        ),
-      );
-    });
+          onPointerDown: _down,
+          onPointerMove: _move,
+          onPointerUp: _up,
+          onPointerCancel: _cancel,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: _onTapUp,
+            child: Stack(clipBehavior: Clip.none, children: children),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -364,7 +396,8 @@ Path _polyPath(List<Offset> pts) {
 
 List<Offset> _rrectPoly(Size s, double r) {
   // Rounded rect approximated by a polygon.
-  final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(r)));
+  final path = Path()
+    ..addRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(r)));
   final pts = <Offset>[];
   for (final m in path.computeMetrics()) {
     final n = (m.length / 6).ceil();
@@ -377,7 +410,12 @@ List<Offset> _rrectPoly(Size s, double r) {
 }
 
 class _FoldClipper extends CustomClipper<Path> {
-  _FoldClipper({required this.touch, required this.corner, required this.keepPositive, required this.radius});
+  _FoldClipper({
+    required this.touch,
+    required this.corner,
+    required this.keepPositive,
+    required this.radius,
+  });
   final Offset touch;
   final Offset corner;
   final bool keepPositive;
@@ -393,11 +431,17 @@ class _FoldClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant _FoldClipper old) =>
-      old.touch != touch || old.corner != corner || old.keepPositive != keepPositive;
+      old.touch != touch ||
+      old.corner != corner ||
+      old.keepPositive != keepPositive;
 }
 
 class _CurlOverlayPainter extends CustomPainter {
-  _CurlOverlayPainter({required this.touch, required this.corner, required this.backColor});
+  _CurlOverlayPainter({
+    required this.touch,
+    required this.corner,
+    required this.backColor,
+  });
   final Offset touch;
   final Offset corner;
   final Color backColor;
@@ -406,7 +450,12 @@ class _CurlOverlayPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final f = _Fold.compute(corner, touch);
     if (f == null) return;
-    final rect = [Offset.zero, Offset(size.width, 0), Offset(size.width, size.height), Offset(0, size.height)];
+    final rect = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(size.width, size.height),
+      Offset(0, size.height),
+    ];
     final lifted = _clipHalf(rect, f, false);
     if (lifted.length < 3) return;
     final flap = lifted.map(f.reflect).toList();
@@ -419,11 +468,10 @@ class _CurlOverlayPainter extends CustomPainter {
     canvas.drawRect(
       (Offset.zero & size).inflate(size.longestSide),
       Paint()
-        ..shader = ui.Gradient.linear(
-          f.m,
-          shadowEnd,
-          [Colors.black.withValues(alpha: 0.30), Colors.black.withValues(alpha: 0.0)],
-        ),
+        ..shader = ui.Gradient.linear(f.m, shadowEnd, [
+          Colors.black.withValues(alpha: 0.30),
+          Colors.black.withValues(alpha: 0.0),
+        ]),
     );
     canvas.restore();
 
@@ -464,7 +512,12 @@ class _CurlOverlayPainter extends CustomPainter {
 
     // Fold edge line.
     final seg = <Offset>[];
-    final edges = [(rect[0], rect[1]), (rect[1], rect[2]), (rect[2], rect[3]), (rect[3], rect[0])];
+    final edges = [
+      (rect[0], rect[1]),
+      (rect[1], rect[2]),
+      (rect[2], rect[3]),
+      (rect[3], rect[0]),
+    ];
     for (final e in edges) {
       final da = f.side(e.$1), db = f.side(e.$2);
       if ((da >= 0) != (db >= 0)) {

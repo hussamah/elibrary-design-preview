@@ -17,6 +17,7 @@ import '../reader/liquid_highlight.dart';
 import '../reader/inline_images.dart';
 import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
+import '../reader/page_navigation.dart';
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.book});
@@ -26,9 +27,13 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderStateMixin {
+class _ReaderScreenState extends State<ReaderScreen>
+    with SingleTickerProviderStateMixin {
   static final Map<String, List<Block>> _savedEdits = {};
-  late final List<Block> blocks = _savedEdits.putIfAbsent(widget.book.id, sampleChapter);
+  late final List<Block> blocks = _savedEdits.putIfAbsent(
+    widget.book.id,
+    sampleChapter,
+  );
   int? _selectionAnchor;
   bool _autoSelection = false;
   bool _selectionExtended = false;
@@ -36,6 +41,20 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   AudioPlayer? _notePlayer;
   Timer? _noteTimer;
   final _curlKey = GlobalKey<PageCurlViewState>();
+
+  Timer? _chromeTimer;
+  Timer? _returnTimer;
+  final Set<int> _chromePointers = {};
+  final ValueNotifier<int?> _scrubPreview = ValueNotifier<int?>(null);
+  int? _returnPage;
+  int _jumpGeneration = 0;
+  bool _playerExpanded = false;
+  bool _jumpBrowsing = false;
+  int _layoutRevision = 0;
+  (Size, double, int)? _layoutKey;
+  List<List<Fragment>>? _layoutPages;
+  ReaderMetrics? _lastMetrics;
+  bool _navRefreshPending = false;
 
   int pageIndex = 0;
   bool playing = false;
@@ -57,7 +76,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   int _seekGeneration = 0;
   double _appliedSpeed = 1;
   bool editMode = false;
-  bool showChrome = true;
+  bool showChrome = false;
   (int, int)? selection;
   int? markerPen;
   bool listenOnly = false;
@@ -74,10 +93,18 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _playerAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
-    _playerSlide = CurvedAnimation(parent: _playerAnim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    _playerAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
+    _playerSlide = CurvedAnimation(
+      parent: _playerAnim,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
     _playerAnim.addStatusListener((status) {
-      if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_playerAnim.isAnimating) _resizeAnchor = null;
         });
@@ -87,21 +114,30 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     _audioLoading = _loadAudio();
   }
 
-  Duration _duration(double seconds) => Duration(microseconds: (seconds * 1000000).round());
+  Duration _duration(double seconds) =>
+      Duration(microseconds: (seconds * 1000000).round());
 
   Future<void> _loadAudio() async {
     try {
-      final data = jsonDecode(await rootBundle.loadString('assets/audio/alice_chapter1_words.json')) as Map<String, dynamic>;
+      final data = jsonDecode(
+        await rootBundle.loadString('assets/audio/alice_chapter1_words.json'),
+      ) as Map<String, dynamic>;
       final words = data['words'] as List<dynamic>;
-      _wordStarts = [for (final w in words) ((w as Map<String, dynamic>)['start'] as num).toDouble()];
+      _wordStarts = [
+        for (final w in words)
+          ((w as Map<String, dynamic>)['start'] as num).toDouble(),
+      ];
       _audioDuration = (data['duration'] as num).toDouble();
       if (!mounted) return;
       final d = await _audio.setAsset('assets/audio/alice_chapter1.mp3');
       if (!mounted) return;
-      if (d != null && d > Duration.zero) _audioDuration = d.inMicroseconds / 1000000;
+      if (d != null && d > Duration.zero)
+        _audioDuration = d.inMicroseconds / 1000000;
       _audioReady = true;
       _audioSub = _audio.playerStateStream.listen((ps) {
-        if (mounted && audioActive && ps.processingState == ProcessingState.completed) {
+        if (mounted &&
+            audioActive &&
+            ps.processingState == ProcessingState.completed) {
           setState(_finishAfterEnd);
         }
       });
@@ -151,6 +187,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   void _seek(double seconds, {bool skipEnd = false}) {
+    _jumpBrowsing = false;
     if (skipEnd && seconds >= _audioDuration) {
       setState(_finishAfterEnd);
       return;
@@ -163,7 +200,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   void _captureAnchor() {
     _resizeAnchor = null;
     if (pages.isEmpty || pageIndex >= pages.length) return;
-    if (!_userBrowsing && _pageOfChunk(chunk) == pageIndex && chunk < _totalWords) {
+    if (!_userBrowsing &&
+        _pageOfChunk(chunk) == pageIndex &&
+        chunk < _totalWords) {
       _resizeAnchor = _locate(chunk);
       return;
     }
@@ -176,7 +215,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   void _startAudio() {
     setState(() {
       // Start from the page the reader is on if they moved away from the audio.
-      if (pages.isNotEmpty && pageIndex < pages.length && _pageOfChunk(chunk) != pageIndex) {
+      if (pages.isNotEmpty &&
+          pageIndex < pages.length &&
+          _pageOfChunk(chunk) != pageIndex) {
         int? first;
         for (var pi = pageIndex; pi < pages.length && first == null; pi++) {
           for (final f in pages[pi]) {
@@ -187,16 +228,35 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             }
           }
         }
-        if (first != null) chunk = first;
+        if (first != null) {
+          if (first < _wordStarts.length) {
+            chunk = first;
+          } else {
+            chunk = 0;
+            _setAudioPosition(0);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppScope.of(context).isAr
+                      ? 'التسجيل الصوتي متاح للبداية فقط، وسيبدأ من الصفحة الأولى'
+                      : 'Audio is available for the opening section and will start from the first page.',
+                ),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        }
       }
       if (chunk != _wordAt(_audioSeconds.value)) {
         _setAudioPosition(_timeOfWord(chunk));
       }
       _userBrowsing = false;
       _captureAnchor();
+      _jumpBrowsing = false;
       audioActive = true;
       playing = true;
-      showChrome = true;
+      _playerExpanded = false;
+      showChrome = false;
       if (editMode) {
         editMode = false;
         selection = null;
@@ -208,6 +268,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   // Call inside setState.
   void _stopState() {
+    _playerExpanded = false;
     if (!editMode) _captureAnchor();
     audioActive = false;
     playing = false;
@@ -239,7 +300,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   (int, int) _locate(int g) {
     for (var i = blocks.length - 1; i >= 0; i--) {
-      if (blocks[i].isText && g >= _offsets[i] && g < _offsets[i] + blocks[i].words.length) {
+      if (blocks[i].isText &&
+          g >= _offsets[i] &&
+          g < _offsets[i] + blocks[i].words.length) {
         return (i, g - _offsets[i]);
       }
     }
@@ -253,14 +316,16 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     _timer = null;
     if (!_audioReady) {
       if (playing) {
-        unawaited(_audioLoading.then((_) {
-          if (!mounted) return;
-          if (_audioReady) {
-            if (playing && audioActive && _timer == null) _schedule();
-          } else if (audioActive) {
-            setState(_stopState);
-          }
-        }));
+        unawaited(
+          _audioLoading.then((_) {
+            if (!mounted) return;
+            if (_audioReady) {
+              if (playing && audioActive && _timer == null) _schedule();
+            } else if (audioActive) {
+              setState(_stopState);
+            }
+          }),
+        );
       }
       return;
     }
@@ -274,10 +339,12 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       return;
     }
     if (!_audio.playing) {
-      unawaited(_audio.play().catchError((Object e) {
-        debugPrint('Audio playback failed: $e');
-        if (mounted && audioActive) setState(_stopState);
-      }));
+      unawaited(
+        _audio.play().catchError((Object e) {
+          debugPrint('Audio playback failed: $e');
+          if (mounted && audioActive) setState(_stopState);
+        }),
+      );
     }
     _timer = Timer.periodic(const Duration(milliseconds: 30), (_) {
       if (!mounted || !playing || !audioActive || _seekingAudio) return;
@@ -286,7 +353,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       final next = _wordAt(seconds);
       if (next != chunk) {
         setState(() {
-          if (_userBrowsing && _pageOfChunk(next) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
+          if (_userBrowsing &&
+              !_jumpBrowsing &&
+              _pageOfChunk(next) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
             _userBrowsing = false;
           }
           chunk = next;
@@ -327,6 +396,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _chromeTimer?.cancel();
+    _returnTimer?.cancel();
+    _scrubPreview.dispose();
     _stopNote();
     if (_notePlayer != null) unawaited(_notePlayer!.dispose());
     _timer?.cancel();
@@ -353,7 +425,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   void _colorSelection(int? pen) {
     for (final (b, w) in _selectedWords()) {
-      blocks[b].styles[w].marker = pen == null ? null : EditToolbar.pens[pen].withValues(alpha: 0.95);
+      blocks[b].styles[w].marker = pen == null
+          ? null
+          : EditToolbar.pens[pen].withValues(alpha: 0.95);
     }
   }
 
@@ -364,7 +438,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       for (final f in current) {
         final b = blocks[f.block];
         if (!b.isText || f.end <= f.start) continue;
-        if (bodyOnly && (b.kind == BlockKind.chapter || b.kind == BlockKind.title)) continue;
+        if (bodyOnly &&
+            (b.kind == BlockKind.chapter || b.kind == BlockKind.title))
+          continue;
         final start = _global(f.block, f.start);
         final end = _global(f.block, (f.start + 2).clamp(f.start, f.end - 1));
         selection = (start, end);
@@ -426,10 +502,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   void _onWordTap(int block, int word) {
-    final g = _global(block, word);
-    if (!editMode) {
-      setState(() => _setAudioPosition(_timeOfWord(g)));
-    }
+    if (!editMode) _setChrome(!showChrome);
   }
 
   Future<void> _pickAudioNote() async {
@@ -450,14 +523,32 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(ar ? 'إضافة ملاحظة صوتية' : 'Add audio note',
-                  style: TextStyle(color: p.chromeText, fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(
+                ar ? 'إضافة ملاحظة صوتية' : 'Add audio note',
+                style: TextStyle(
+                  color: p.chromeText,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 12),
               ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.rule)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: p.rule),
+                ),
                 leading: Icon(Icons.audio_file_rounded, color: p.chromeText),
-                title: Text('alice_sample_note.mp3', textDirection: TextDirection.ltr, style: TextStyle(color: p.chromeText)),
-                subtitle: Text(ar ? 'ملف صوتي تجريبي · 5 ثوانٍ' : 'Sample audio file · 5 seconds', style: TextStyle(color: p.muted)),
+                title: Text(
+                  'alice_sample_note.mp3',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(color: p.chromeText),
+                ),
+                subtitle: Text(
+                  ar
+                      ? 'ملف صوتي تجريبي · 5 ثوانٍ'
+                      : 'Sample audio file · 5 seconds',
+                  style: TextStyle(color: p.muted),
+                ),
                 onTap: () => Navigator.of(sheet).pop('alice_sample_note.mp3'),
               ),
             ],
@@ -468,6 +559,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     if (chosen == null || !mounted) return;
     setState(() {
       target.audioNote = chosen;
+      _invalidateLayout();
       _rememberEditPosition();
     });
     await _playNote(chosen);
@@ -482,17 +574,26 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       final player = _notePlayer ??= AudioPlayer();
       _noteTimer?.cancel();
       await player.stop();
-      await player.setAsset('assets/audio/alice_chapter1.mp3', initialPosition: const Duration(milliseconds: 3710));
+      await player.setAsset(
+        'assets/audio/alice_chapter1.mp3',
+        initialPosition: const Duration(milliseconds: 3710),
+      );
       if (!mounted) return;
       unawaited(player.play());
       _noteTimer = Timer(const Duration(seconds: 5), () {
         unawaited(player.stop());
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(AppScope.of(context).isAr ? 'تشغيل الملاحظة الصوتية…' : 'Playing audio note…'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppScope.of(context).isAr
+                ? 'تشغيل الملاحظة الصوتية…'
+                : 'Playing audio note…',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       debugPrint('Audio note failed: $e');
     }
@@ -504,6 +605,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   void _apply(FmtAction a) {
+    _invalidateLayout();
     if (a == FmtAction.addAudio) {
       unawaited(_pickAudioNote());
       return;
@@ -512,7 +614,10 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     _rememberEditPosition();
     final words = _selectedWords();
     final bl = _selectedBlocks();
-    void toggle(bool Function(WordStyle) get, void Function(WordStyle, bool) set) {
+    void toggle(
+      bool Function(WordStyle) get,
+      void Function(WordStyle, bool) set,
+    ) {
       if (words.isEmpty) return;
       final all = words.every((e) => get(blocks[e.$1].styles[e.$2]));
       for (final e in words) {
@@ -533,7 +638,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
         case FmtAction.textColor:
           for (final e in words) {
             final st = blocks[e.$1].styles[e.$2];
-            st.marker = st.marker == null ? const Color(0xFFF2B84B).withValues(alpha: 0.6) : null;
+            st.marker = st.marker == null
+                ? const Color(0xFFF2B84B).withValues(alpha: 0.6)
+                : null;
           }
         case FmtAction.title:
           for (final b in bl) {
@@ -553,11 +660,15 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
           }
         case FmtAction.bullet:
           for (final b in bl) {
-            blocks[b].list = blocks[b].list == ListKind.bullet ? ListKind.none : ListKind.bullet;
+            blocks[b].list = blocks[b].list == ListKind.bullet
+                ? ListKind.none
+                : ListKind.bullet;
           }
         case FmtAction.numbered:
           for (final b in bl) {
-            blocks[b].list = blocks[b].list == ListKind.numbered ? ListKind.none : ListKind.numbered;
+            blocks[b].list = blocks[b].list == ListKind.numbered
+                ? ListKind.none
+                : ListKind.numbered;
           }
         case FmtAction.alignLeft:
           for (final b in bl) {
@@ -603,6 +714,156 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     });
   }
 
+  // ---------- immersive chrome and quick navigation ----------
+  void _restartChromeTimer() {
+    _chromeTimer?.cancel();
+    if (!showChrome || editMode || _chromePointers.isNotEmpty) return;
+    _chromeTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      if (_scrubPreview.value != null ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        _restartChromeTimer();
+        return;
+      }
+      setState(() => showChrome = false);
+    });
+  }
+
+  void _setChrome(bool visible) {
+    setState(() => showChrome = visible);
+    _restartChromeTimer();
+  }
+
+  void _invalidateLayout() {
+    _layoutRevision++;
+  }
+
+  List<List<Fragment>> _paginated(ReaderMetrics metrics) {
+    _lastMetrics = metrics;
+    final key = (metrics.pageSize, metrics.fontSize, _layoutRevision);
+    if (_layoutPages == null || _layoutKey != key) {
+      _layoutPages = paginate(blocks, metrics);
+      _layoutKey = key;
+    }
+    return _layoutPages!;
+  }
+
+  (List<NavPage>, List<int>) _navigationData() {
+    final metrics = _lastMetrics;
+    if (metrics != null) pages = _paginated(metrics);
+    final chapterNames = <String>[];
+    final chapterStarts = <bool>[];
+    var chapter = 'I · Down the Rabbit-Hole';
+    for (final b in blocks) {
+      if (b.chapterName != null) chapter = b.chapterName!;
+      chapterNames.add(chapter);
+      chapterStarts.add(b.chapterName != null);
+    }
+    final result = <NavPage>[];
+    final ticks = <int>[];
+    String? image;
+    for (var pi = 0; pi < pages.length; pi++) {
+      final fs = pages[pi];
+      var preview = '';
+      for (final f in fs) {
+        final b = blocks[f.block];
+        if (b.kind == BlockKind.image) image = inlineImages[b.imageIndex].path;
+        if (b.isText &&
+            preview.isEmpty &&
+            b.kind != BlockKind.chapter &&
+            b.kind != BlockKind.title) {
+          preview = b.words.sublist(f.start, f.end).take(24).join(' ');
+        }
+      }
+      if (preview.isEmpty) {
+        for (final f in fs) {
+          if (blocks[f.block].isText) {
+            preview = blocks[f.block].text;
+            break;
+          }
+        }
+      }
+      String? pageImage;
+      for (final f in fs) {
+        if (blocks[f.block].kind == BlockKind.image) {
+          pageImage = inlineImages[blocks[f.block].imageIndex].path;
+          break;
+        }
+      }
+      final starts = fs.where((f) => chapterStarts[f.block]).toList();
+      if (pi == 0 || starts.isNotEmpty) ticks.add(pi);
+      final representative = fs.isEmpty
+          ? -1
+          : (starts.isNotEmpty ? starts.first.block : fs.first.block);
+      result.add(
+        NavPage(
+          chapter: representative < 0 ? chapter : chapterNames[representative],
+          preview: preview,
+          image: pageImage ?? image,
+        ),
+      );
+    }
+    return (result, ticks);
+  }
+
+  void _moveDirectly(int target) {
+    _curlKey.currentState?.cancelForJump();
+    pageIndex = target.clamp(0, pages.length - 1);
+    _resizeAnchor = null;
+    _editAnchor = null;
+    _jumpGeneration++;
+    _userBrowsing = true;
+    _jumpBrowsing = _pageOfChunk(chunk) != pageIndex;
+    _chunkAtBrowse = chunk;
+    if (editMode) {
+      selection = null;
+      markerPen = null;
+    }
+  }
+
+  void _jumpTo(int target) {
+    if (pages.isEmpty ||
+        target < 0 ||
+        target >= pages.length ||
+        target == pageIndex)
+      return;
+    setState(() {
+      _returnPage ??= pageIndex;
+      _moveDirectly(target);
+    });
+    _returnTimer?.cancel();
+    _returnTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _returnPage = null);
+    });
+    _restartChromeTimer();
+  }
+
+  void _returnFromJump() {
+    final previous = _returnPage;
+    if (previous == null) return;
+    _returnTimer?.cancel();
+    setState(() {
+      _moveDirectly(previous);
+      _returnPage = null;
+    });
+  }
+
+  Future<void> _goToPage() async {
+    final state = AppScope.of(context);
+    final target = await showDialog<int>(
+      context: context,
+      builder: (_) => GoToPageDialog(
+        current: pageIndex,
+        total: pages.length,
+        palette: ReadPalette.of(state.readTheme),
+        ar: state.isAr,
+      ),
+    );
+    if (!mounted) return;
+    if (target != null) _jumpTo(target);
+    _restartChromeTimer();
+  }
+
   // ---------- sheets ----------
   Future<void> _replaceImage(Block block) async {
     final chosen = await showReplaceImageSheet(context, block.imageIndex);
@@ -612,7 +873,11 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   void _displaySheet() {
-    showModalBottomSheet(context: context, backgroundColor: Colors.transparent, builder: (_) => const _DisplaySheet());
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _DisplaySheet(),
+    );
   }
 
   void _speedSheet() {
@@ -627,13 +892,20 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
           return Container(
             margin: const EdgeInsets.all(10),
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
-            decoration: BoxDecoration(color: p.chrome, borderRadius: BorderRadius.circular(26)),
+            decoration: BoxDecoration(
+              color: p.chrome,
+              borderRadius: BorderRadius.circular(26),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   S.of(state).speed,
-                  style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: p.chromeText,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -651,7 +923,12 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                           setSheet(() {});
                         },
                         selectedColor: T.sky,
-                        labelStyle: TextStyle(color: speed == sp ? const Color(0xFF062033) : p.chromeText, fontWeight: FontWeight.w700),
+                        labelStyle: TextStyle(
+                          color: speed == sp
+                              ? const Color(0xFF062033)
+                              : p.chromeText,
+                          fontWeight: FontWeight.w700,
+                        ),
                         backgroundColor: p.page,
                         side: BorderSide(color: p.rule),
                       ),
@@ -675,33 +952,47 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       builder: (_) => Container(
         margin: const EdgeInsets.all(10),
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
-        decoration: BoxDecoration(color: p.chrome, borderRadius: BorderRadius.circular(26)),
+        decoration: BoxDecoration(
+          color: p.chrome,
+          borderRadius: BorderRadius.circular(26),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               s.contents,
-              style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                color: p.chromeText,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 8),
-            for (final c in const [
-              'I · Down the Rabbit-Hole',
-              'II · The Pool of Tears',
-              'III · A Caucus-Race and a Long Tale',
-              'IV · The Rabbit Sends in a Little Bill',
-              'V · Advice from a Caterpillar',
-            ])
+            for (final chapter in blocks.where((b) => b.chapterName != null))
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  c,
+                  chapter.chapterName!,
                   textDirection: TextDirection.ltr,
-                  style: TextStyle(fontFamily: T.bookFont, color: p.chromeText, fontSize: 16),
+                  style: TextStyle(
+                    fontFamily: T.bookFont,
+                    color: p.chromeText,
+                    fontSize: 16,
+                  ),
                 ),
-                trailing: c.startsWith('I ') ? Icon(Icons.play_circle_fill_rounded, color: T.sky) : null,
-                onTap: () => Navigator.pop(context),
+                trailing: Text(
+                  '${pages.indexWhere((pg) => pg.any((f) => identical(blocks[f.block], chapter))) + 1}',
+                  style: TextStyle(color: p.muted),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  final target = pages.indexWhere(
+                    (pg) => pg.any((f) => identical(blocks[f.block], chapter)),
+                  );
+                  if (target >= 0) _jumpTo(target);
+                },
               ),
           ],
         ),
@@ -714,10 +1005,12 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     final state = AppScope.of(context);
     final s = S.of(state);
     final palette = ReadPalette.of(state.readTheme);
-    final hl = highlightColors[state.highlightIndex].color.withValues(alpha: palette.isDark ? 0.85 : 0.95);
+    final hl = highlightColors[state.highlightIndex].color.withValues(
+      alpha: palette.isDark ? 0.85 : 0.95,
+    );
 
     return Scaffold(
-      backgroundColor: palette.bg,
+      backgroundColor: palette.page,
       body: Directionality(
         textDirection: Directionality.of(context),
         child: LayoutBuilder(
@@ -725,60 +1018,63 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             final wide = box.maxWidth >= 760;
             final topPad = MediaQuery.paddingOf(context).top;
             final bottomPad = MediaQuery.paddingOf(context).bottom;
-            const sideToolbar = false;
 
-            return AnimatedContainer(
+            final reader = AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              color: palette.bg,
+              color: palette.page,
               child: Column(
                 children: [
                   SizedBox(height: topPad),
-                  _TopBar(
-                    palette: palette,
-                    // The preview displays the same Alice sample chapter for every book.
-                    title: 'Alice in Wonderland',
-                    editMode: editMode,
-                    s: s,
-                    onBack: () {
-                      if (editMode) {
-                        setState(() {
-                          editMode = false;
-                          selection = null;
-                        });
-                      } else {
-                        Navigator.of(context).maybePop();
-                      }
-                    },
-                    onContents: _contentsSheet,
-                    onDisplay: _displaySheet,
-                    audioPlaying: audioActive && playing,
-                    audioActive: audioActive,
-                    onAudio: () {
-                      if (!audioActive) {
-                        _startAudio();
-                      } else {
-                        setState(() {
-                          playing = !playing;
-                          if (!showChrome) {
-                            _captureAnchor();
-                            showChrome = true;
-                            _playerAnim.forward();
-                          }
-                        });
+                  if (editMode)
+                    _TopBar(
+                      palette: palette,
+                      // The preview displays the same Alice sample chapter for every book.
+                      title: 'Alice in Wonderland',
+                      editMode: editMode,
+                      s: s,
+                      onBack: () {
+                        if (editMode) {
+                          setState(() {
+                            _editAnchor = null;
+                            _resizeAnchor = null;
+                            editMode = false;
+                            selection = null;
+                            showChrome = false;
+                          });
+                        } else {
+                          Navigator.of(context).maybePop();
+                        }
+                      },
+                      onContents: _contentsSheet,
+                      onDisplay: _displaySheet,
+                      audioPlaying: audioActive && playing,
+                      audioActive: audioActive,
+                      onAudio: () {
+                        if (!audioActive) {
+                          _startAudio();
+                        } else {
+                          setState(() {
+                            playing = !playing;
+                            if (!showChrome) {
+                              _captureAnchor();
+                              showChrome = true;
+                              _playerAnim.forward();
+                            }
+                          });
+                          _schedule();
+                        }
+                      },
+                      onEdit: () => setState(() {
+                        _captureAnchor();
+                        editMode = !editMode;
+                        _editAnchor = null;
+                        selection = null;
+                        markerPen = null;
+                        showChrome = false;
+                        if (editMode && audioActive) _stopState();
                         _schedule();
-                      }
-                    },
-                    onEdit: () => setState(() {
-                      _captureAnchor();
-                      editMode = !editMode;
-                      _editAnchor = null;
-                      selection = null;
-                      markerPen = null;
-                      showChrome = true;
-                      if (editMode && audioActive) _stopState();
-                      _schedule();
-                    }),
-                  ),
+                      }),
+                    ),
                   Expanded(
                     child: Row(
                       children: [
@@ -787,24 +1083,56 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                             children: [
                               Expanded(
                                 child: Padding(
-                                  padding: EdgeInsets.fromLTRB(wide ? 40 : 12, 6, wide ? 40 : 12, 6),
+                                  padding: EdgeInsets.fromLTRB(
+                                    wide ? 40 : 0,
+                                    editMode ? 6 : 0,
+                                    wide ? 40 : 0,
+                                    0,
+                                  ),
                                   child: Center(
                                     child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 680),
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 680,
+                                      ),
                                       child: LayoutBuilder(
                                         builder: (context, pb) {
-                                          final size = Size(pb.maxWidth, pb.maxHeight);
-                                          final metrics = ReaderMetrics(pageSize: size, fontSize: state.fontSize, palette: palette);
-                                          pages = paginate(blocks, metrics);
-                                          final anchor = editMode && _editAnchor != null ? _editAnchor : _resizeAnchor;
+                                          final size = Size(
+                                            pb.maxWidth,
+                                            pb.maxHeight,
+                                          );
+                                          final metrics = ReaderMetrics(
+                                            pageSize: size,
+                                            fontSize: state.fontSize,
+                                            palette: palette,
+                                          );
+                                          final previousPages = pages;
+                                          pages = _paginated(metrics);
+                                          if (!identical(previousPages, pages) &&
+                                              !_navRefreshPending) {
+                                            _navRefreshPending = true;
+                                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                                              _navRefreshPending = false;
+                                              if (mounted) setState(() {});
+                                            });
+                                          }
+                                          final anchor =
+                                              editMode && _editAnchor != null
+                                              ? _editAnchor
+                                              : _resizeAnchor;
                                           if (anchor != null) {
-                                            for (var pi = 0; pi < pages.length; pi++) {
+                                            for (
+                                              var pi = 0;
+                                              pi < pages.length;
+                                              pi++
+                                            ) {
                                               final hit = pages[pi].any(
                                                 (f) =>
                                                     f.block == anchor.$1 &&
                                                     (f.block >= blocks.length ||
-                                                        !blocks[f.block].isText ||
-                                                        (anchor.$2 >= f.start && anchor.$2 < f.end)),
+                                                        !blocks[f.block]
+                                                            .isText ||
+                                                        (anchor.$2 >= f.start &&
+                                                            anchor.$2 < f.end)),
                                               );
                                               if (hit) {
                                                 pageIndex = pi;
@@ -812,57 +1140,89 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                                               }
                                             }
                                           }
-                                          if (pageIndex >= pages.length) pageIndex = pages.length - 1;
+                                          if (pageIndex >= pages.length)
+                                            pageIndex = pages.length - 1;
                                           final ctx = ReaderPaintContext(
                                             metrics: metrics,
                                             palette: palette,
                                             highlight: hl,
-                                            activeChunk: (editMode || !audioActive) ? null : chunk,
-                                            selection: editMode ? selection : null,
+                                            activeChunk:
+                                                (editMode || !audioActive)
+                                                ? null
+                                                : chunk,
+                                            selection: editMode
+                                                ? selection
+                                                : null,
                                             editMode: editMode,
                                             globalWord: _global,
                                             onWordTap: _onWordTap,
                                             onReplaceImage: _replaceImage,
+                                            showImageControls:
+                                                showChrome || editMode,
+                                            onContentTap: (position) => _curlKey
+                                                .currentState
+                                                ?.handleContentTap(position),
                                             onEditWord: _onEditWordTap,
                                             onEditSelect: _onEditSelect,
-                                            onPlayNote: (note) => unawaited(_playNote(note)),
-                                            onToggleTask: (_) => setState(() {}),
+                                            onPlayNote: (note) =>
+                                                unawaited(_playNote(note)),
+                                            onToggleTask: (_) =>
+                                                setState(() {}),
                                             blocks: blocks,
                                           );
                                           final widgets = [
-                                            for (var pi = 0; pi < pages.length; pi++)
+                                            for (
+                                              var pi = 0;
+                                              pi < pages.length;
+                                              pi++
+                                            )
                                               _PageSheet(
+                                                onPageNumber: _goToPage,
                                                 palette: palette,
                                                 fragments: pages[pi],
                                                 ctx: ctx,
                                                 blocks: blocks,
                                                 pageNumber: pi + 1,
-                                                listenOnly: listenOnly && !editMode,
+                                                listenOnly:
+                                                    listenOnly && !editMode,
                                               ),
                                           ];
-                                          return PageCurlView(
-                                            key: _curlKey,
-                                            pages: widgets,
-                                            index: pageIndex,
-                                            backColor: palette.backPage,
-                                            enabled: !editMode,
-                                            onIndexChanged: (i) => setState(() {
-                                              pageIndex = i;
-                                              _resizeAnchor = null;
-                                              _userBrowsing = true;
-                                              _chunkAtBrowse = chunk;
-                                            }),
-                                            onTapCenter: () {
-                                              setState(() {
-                                                _captureAnchor();
-                                                showChrome = !showChrome;
-                                                if (showChrome) {
-                                                  _playerAnim.forward();
-                                                } else {
-                                                  _playerAnim.reverse();
-                                                }
-                                              });
-                                            },
+                                          return TweenAnimationBuilder<double>(
+                                            key: ValueKey(_jumpGeneration),
+                                            tween: Tween<double>(
+                                              begin: _jumpGeneration == 0
+                                                  ? 1.0
+                                                  : 0.0,
+                                              end: 1.0,
+                                            ),
+                                            duration: const Duration(
+                                              milliseconds: 240,
+                                            ),
+                                            builder: (context, value, child) =>
+                                                Opacity(
+                                                  opacity: value,
+                                                  child: child,
+                                                ),
+                                            child: PageCurlView(
+                                              key: _curlKey,
+                                              pages: widgets,
+                                              index: pageIndex,
+                                              backColor: palette.backPage,
+                                              radius: 0,
+                                              enabled: !editMode,
+                                              onIndexChanged: (i) =>
+                                                  setState(() {
+                                                    pageIndex = i;
+                                                    _resizeAnchor = null;
+                                                    _userBrowsing = true;
+                                                    _jumpBrowsing = true;
+                                                    _chunkAtBrowse = chunk;
+                                                  }),
+                                              onTapCenter: () {
+                                                if (!editMode)
+                                                  _setChrome(!showChrome);
+                                              },
+                                            ),
                                           );
                                         },
                                       ),
@@ -873,11 +1233,6 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                             ],
                           ),
                         ),
-                        if (sideToolbar)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(0, 6, 16, 12),
-                            child: SizedBox(width: 300, child: _toolbar(s, Axis.vertical)),
-                          ),
                       ],
                     ),
                   ),
@@ -886,16 +1241,217 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                       padding: EdgeInsets.only(bottom: bottomPad),
                       child: _toolbar(s, Axis.horizontal),
                     ),
-                  AnimatedBuilder(
-                    animation: Listenable.merge([_playerSlide, _audioSeconds]),
-                    builder: (context, _) {
-                      final t = _playerSlide.value;
-                      if (t == 0 && !(audioActive && (showChrome && !editMode))) {
-                        return SizedBox(width: double.infinity, height: editMode ? 0 : bottomPad);
-                      }
-                      return _bottomPlayer(palette, s, bottomPad, t);
-                    },
-                  ),
+                  if (!editMode) SizedBox(height: bottomPad),
+                ],
+              ),
+            );
+            final navigation = pages.isEmpty
+                ? (const <NavPage>[], const <int>[])
+                : _navigationData();
+            final chrome = showChrome && !editMode;
+            return Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) {
+                _chromePointers.add(e.pointer);
+                _chromeTimer?.cancel();
+              },
+              onPointerUp: (e) {
+                _chromePointers.remove(e.pointer);
+                _restartChromeTimer();
+              },
+              onPointerCancel: (e) {
+                _chromePointers.remove(e.pointer);
+                _restartChromeTimer();
+              },
+              child: Stack(
+                children: [
+                  Positioned.fill(child: reader),
+                  if (!editMode)
+                    Positioned(
+                      top: topPad,
+                      left: 0,
+                      right: 0,
+                      child: _chromeTransition(
+                        visible: chrome,
+                        offset: const Offset(0, -1),
+                        child: Material(
+                          color: palette.page.withValues(alpha: .97),
+                          elevation: 3,
+                          child: _TopBar(
+                            palette: palette,
+                            // The preview displays the same Alice sample chapter for every book.
+                            title: 'Alice in Wonderland',
+                            editMode: editMode,
+                            s: s,
+                            onBack: () {
+                              if (editMode) {
+                                setState(() {
+                                  _editAnchor = null;
+                                  _resizeAnchor = null;
+                                  editMode = false;
+                                  selection = null;
+                                  showChrome = false;
+                                });
+                              } else {
+                                Navigator.of(context).maybePop();
+                              }
+                            },
+                            onContents: _contentsSheet,
+                            onDisplay: _displaySheet,
+                            audioPlaying: audioActive && playing,
+                            audioActive: audioActive,
+                            onAudio: () {
+                              if (!audioActive) {
+                                _startAudio();
+                              } else {
+                                setState(() {
+                                  playing = !playing;
+                                  if (!showChrome) {
+                                    _captureAnchor();
+                                    showChrome = true;
+                                    _playerAnim.forward();
+                                  }
+                                });
+                                _schedule();
+                              }
+                            },
+                            onEdit: () => setState(() {
+                              _captureAnchor();
+                              editMode = !editMode;
+                              _editAnchor = null;
+                              selection = null;
+                              markerPen = null;
+                              showChrome = false;
+                              if (editMode && audioActive) _stopState();
+                              _schedule();
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (!editMode)
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: bottomPad),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_returnPage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Material(
+                                  color: palette.chrome,
+                                  elevation: 3,
+                                  shape: StadiumBorder(
+                                    side: BorderSide(color: palette.rule),
+                                  ),
+                                  child: InkWell(
+                                    key: const ValueKey('return-to-page'),
+                                    customBorder: const StadiumBorder(),
+                                    onTap: _returnFromJump,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 9,
+                                      ),
+                                      child: Text(
+                                        state.isAr
+                                            ? 'رجوع للصفحة ${_returnPage! + 1}'
+                                            : 'Back to page ${_returnPage! + 1}',
+                                        style: TextStyle(
+                                          color: palette.chromeText,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ValueListenableBuilder<int?>(
+                              valueListenable: _scrubPreview,
+                              builder: (context, preview, _) {
+                                if (preview == null || pages.isEmpty)
+                                  return const SizedBox.shrink();
+                                final f = pages.length <= 1
+                                    ? 0.0
+                                    : preview / (pages.length - 1);
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    10,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment(f * 2 - 1, 0),
+                                    child: IgnorePointer(
+                                      child: PagePreviewBubble(
+                                        index: preview,
+                                        pages: navigation.$1,
+                                        palette: palette,
+                                        ar: state.isAr,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            _chromeTransition(
+                              visible: chrome,
+                              offset: const Offset(0, 1),
+                              child: PageScrubber(
+                                index: pageIndex,
+                                pages: navigation.$1,
+                                chapters: navigation.$2,
+                                palette: palette,
+                                ar: state.isAr,
+                                onJump: _jumpTo,
+                                onGoTo: _goToPage,
+                                onPreview: (v) => _scrubPreview.value = v,
+                              ),
+                            ),
+                            AnimatedBuilder(
+                              animation: _audioSeconds,
+                              builder: (context, _) => AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 260),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                      opacity: anim,
+                                      child: SizeTransition(
+                                        sizeFactor: anim,
+                                        alignment: Alignment.bottomCenter,
+                                        child: child,
+                                      ),
+                                    ),
+                                child: !audioActive
+                                    ? const SizedBox.shrink(
+                                        key: ValueKey('audio-hidden'),
+                                      )
+                                    : _playerExpanded
+                                    ? KeyedSubtree(
+                                        key: const ValueKey('audio-full'),
+                                        child: _fullPlayer(palette, s),
+                                      )
+                                    : Padding(
+                                        key: const ValueKey('audio-mini'),
+                                        padding: const EdgeInsets.only(
+                                          top: 4,
+                                          bottom: 12,
+                                        ),
+                                        child: _miniPlayer(palette, state.isAr),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             );
@@ -905,8 +1461,108 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     );
   }
 
-  Widget _bottomPlayer(ReadPalette palette, S s, double bottomPad, double t) {
-    final visible = audioActive && showChrome && !editMode;
+  Widget _chromeTransition({
+    required bool visible,
+    required Offset offset,
+    required Widget child,
+  }) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : offset,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniPlayer(ReadPalette p, bool ar) {
+    final progress = (_audioSeconds.value / _audioDuration).clamp(0.0, 1.0);
+    final fg = p.isDark ? const Color(0xFF1B1B1D) : Colors.white;
+    return Material(
+      key: const ValueKey('reader-mini-player'),
+      color: (p.isDark ? const Color(0xFFE6E1D8) : const Color(0xFF2B2118))
+          .withValues(alpha: .94),
+      elevation: 4,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(
+          height: 42,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: const ValueKey('mini-player-play'),
+                tooltip: playing
+                    ? (ar ? 'إيقاف مؤقت' : 'Pause')
+                    : (ar ? 'تشغيل' : 'Play'),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 42,
+                ),
+                onPressed: () {
+                  setState(() => playing = !playing);
+                  _schedule();
+                },
+                icon: Icon(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: fg,
+                  size: 23,
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: ar ? 'توسيع مشغل الصوت' : 'Expand audio player',
+                child: InkWell(
+                  key: const ValueKey('mini-player-expand'),
+                  onTap: () => setState(() => _playerExpanded = true),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Center(
+                      child: SizedBox(
+                        width: 25,
+                        height: 25,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SizedBox.expand(
+                              child: CircularProgressIndicator(
+                                value: progress,
+                                strokeWidth: 2.3,
+                                color: T.amber,
+                                backgroundColor: fg.withValues(alpha: .2),
+                              ),
+                            ),
+                            Icon(Icons.headphones_rounded, size: 13, color: fg),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fullPlayer(ReadPalette palette, S s) {
     final player = _Player(
       palette: palette,
       s: s,
@@ -927,22 +1583,10 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       onSeek: (v) => _seek(v * _audioDuration),
       onListenOnly: () => setState(() => listenOnly = !listenOnly),
       onClose: _stopAudio,
-      bottomPad: bottomPad,
+      bottomPad: 0,
+      onCollapse: () => setState(() => _playerExpanded = false),
     );
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomPad * (1 - t)),
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: ClipRect(
-          clipBehavior: t >= 1 ? Clip.none : Clip.hardEdge,
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: t,
-            child: SizedBox(width: double.infinity, child: player),
-          ),
-        ),
-      ),
-    );
+    return player;
   }
 
   Widget _toolbar(S s, Axis axis) {
@@ -999,12 +1643,14 @@ class _PageSheet extends StatelessWidget {
     required this.blocks,
     required this.pageNumber,
     required this.listenOnly,
+    required this.onPageNumber,
   });
   final ReadPalette palette;
   final List<Fragment> fragments;
   final ReaderPaintContext ctx;
   final List<Block> blocks;
   final int pageNumber;
+  final VoidCallback onPageNumber;
   final bool listenOnly;
 
   int _numberFor(int block) {
@@ -1026,59 +1672,100 @@ class _PageSheet extends StatelessWidget {
       onWordTap: (g) => ctx.onEditWord?.call(g),
       onSelect: (a, b) => ctx.onEditSelect?.call(a, b),
       child: Container(
-      color: palette.page,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(ReaderMetrics.padH, ReaderMetrics.padTop, ReaderMetrics.padH, ReaderMetrics.padBottom),
-              child: ClipRect(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 250),
-                  opacity: listenOnly ? 0.0 : 1.0,
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    minHeight: 0,
-                    maxHeight: double.infinity,
-                    child: LiquidHighlightPage(
+        color: palette.page,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  ReaderMetrics.padH,
+                  ReaderMetrics.padTop,
+                  ReaderMetrics.padH,
+                  ReaderMetrics.padBottom,
+                ),
+                child: ClipRect(
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 250),
+                    opacity: listenOnly ? 0.0 : 1.0,
+                    child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minHeight: 0,
+                      maxHeight: double.infinity,
+                      child: LiquidHighlightPage(
                         activeWord: ctx.activeChunk,
                         color: ctx.highlight,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
-                          children: [for (final f in fragments) FragmentView(fragment: f, ctx: ctx, number: _numberFor(f.block))],
+                          children: [
+                            for (final f in fragments)
+                              FragmentView(
+                                fragment: f,
+                                ctx: ctx,
+                                number: _numberFor(f.block),
+                              ),
+                          ],
                         ),
                       ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (listenOnly)
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.headphones_rounded, size: 64, color: palette.muted),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Listen only',
-                    style: TextStyle(color: palette.muted, fontFamily: T.bookFont, fontSize: 18),
+            if (listenOnly)
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.headphones_rounded,
+                      size: 64,
+                      color: palette.muted,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Listen only',
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontFamily: T.bookFont,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Positioned(
+              right: 14,
+              bottom: 0,
+              child: Semantics(
+                button: true,
+                label: AppScope.of(context).isAr
+                    ? 'انتقل إلى صفحة'
+                    : 'Go to page',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onPageNumber,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 40),
+                    height: 38,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '$pageNumber',
+                      style: TextStyle(
+                        fontFamily: T.bookFont,
+                        color: palette.muted,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
-          Positioned(
-            right: 20,
-            bottom: 12,
-            child: Text(
-              '$pageNumber',
-              style: TextStyle(fontFamily: T.bookFont, color: palette.muted, fontSize: 13),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -1125,28 +1812,31 @@ class _TopBar extends StatelessWidget {
             style: compact,
             onPressed: onBack,
             tooltip: editMode ? s.editDone : null,
-            icon: Icon(editMode ? Icons.check_rounded : Icons.arrow_back_rounded, color: editMode ? const Color(0xFF3DAA6D) : c),
+            icon: Icon(
+              editMode ? Icons.check_rounded : Icons.arrow_back_rounded,
+              color: editMode ? const Color(0xFF3DAA6D) : c,
+            ),
           ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                editMode ? s.editText : title.toUpperCase(),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: editMode ? null : TextDirection.ltr,
-                style: TextStyle(
-                  color: c,
-                  fontSize: 13.5,
-                  letterSpacing: editMode ? 0 : 1.4,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: editMode ? T.uiFont : T.latinUi,
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  editMode ? s.editText : title.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: editMode ? null : TextDirection.ltr,
+                  style: TextStyle(
+                    color: c,
+                    fontSize: 13.5,
+                    letterSpacing: editMode ? 0 : 1.4,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: editMode ? T.uiFont : T.latinUi,
+                  ),
                 ),
               ),
-            ),
             ),
           ),
           IconButton(
@@ -1161,14 +1851,22 @@ class _TopBar extends StatelessWidget {
             tooltip: s.display,
             icon: Text(
               'Aa',
-              style: TextStyle(color: c, fontFamily: T.bookFont, fontSize: 19, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: c,
+                fontFamily: T.bookFont,
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           IconButton(
             style: compact,
             onPressed: onEdit,
             tooltip: s.editText,
-            icon: Icon(editMode ? Icons.edit_off_rounded : Icons.edit_rounded, color: editMode ? T.amber : c),
+            icon: Icon(
+              editMode ? Icons.edit_off_rounded : Icons.edit_rounded,
+              color: editMode ? T.amber : c,
+            ),
           ),
           if (!editMode)
             IconButton(
@@ -1181,16 +1879,29 @@ class _TopBar extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: audioPlaying ? (palette.isDark ? T.amber : const Color(0xFF2B2118)) : Colors.transparent,
+                  color: audioPlaying
+                      ? (palette.isDark ? T.amber : const Color(0xFF2B2118))
+                      : Colors.transparent,
                   shape: BoxShape.circle,
                   border: audioActive && !audioPlaying
-                      ? Border.all(color: palette.isDark ? T.amber : const Color(0xFF2B2118), width: 1.5)
+                      ? Border.all(
+                          color: palette.isDark
+                              ? T.amber
+                              : const Color(0xFF2B2118),
+                          width: 1.5,
+                        )
                       : null,
                 ),
                 child: Icon(
-                  audioPlaying ? Icons.headphones_rounded : Icons.headphones_outlined,
+                  audioPlaying
+                      ? Icons.headphones_rounded
+                      : Icons.headphones_outlined,
                   size: 23,
-                  color: audioPlaying ? (palette.isDark ? const Color(0xFF1B1B1D) : Colors.white) : c,
+                  color: audioPlaying
+                      ? (palette.isDark
+                            ? const Color(0xFF1B1B1D)
+                            : Colors.white)
+                      : c,
                 ),
               ),
             ),
@@ -1218,6 +1929,7 @@ class _Player extends StatelessWidget {
     required this.onSeek,
     required this.onListenOnly,
     required this.onClose,
+    required this.onCollapse,
     required this.bottomPad,
   });
 
@@ -1237,6 +1949,7 @@ class _Player extends StatelessWidget {
   final ValueChanged<double> onSeek;
   final VoidCallback onListenOnly;
   final VoidCallback onClose;
+  final VoidCallback onCollapse;
   final double bottomPad;
 
   String _fmt(double seconds) {
@@ -1282,13 +1995,24 @@ class _Player extends StatelessWidget {
                         child: SliderTheme(
                           data: SliderThemeData(
                             trackHeight: 4,
-                            activeTrackColor: p.isDark ? T.amber : const Color(0xFF3B2C1E),
+                            activeTrackColor: p.isDark
+                                ? T.amber
+                                : const Color(0xFF3B2C1E),
                             inactiveTrackColor: p.rule,
-                            thumbColor: p.isDark ? T.amber : const Color(0xFF3B2C1E),
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                            thumbColor: p.isDark
+                                ? T.amber
+                                : const Color(0xFF3B2C1E),
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 7,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 14,
+                            ),
                           ),
-                          child: Slider(value: progress.clamp(0.0, 1.0), onChanged: onSeek),
+                          child: Slider(
+                            value: progress.clamp(0.0, 1.0),
+                            onChanged: onSeek,
+                          ),
                         ),
                       ),
                       SizedBox(
@@ -1296,7 +2020,11 @@ class _Player extends StatelessWidget {
                         child: Text(
                           pageLabel,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: p.muted, fontSize: 12, fontFamily: T.latinUi),
+                          style: TextStyle(
+                            color: p.muted,
+                            fontSize: 12,
+                            fontFamily: T.latinUi,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -1316,7 +2044,11 @@ class _Player extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(color: p.rule),
                           ),
-                          child: Icon(Icons.close_rounded, size: 18, color: p.chromeText),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: p.chromeText,
+                          ),
                         ),
                       ),
                     ],
@@ -1325,12 +2057,19 @@ class _Player extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _PBtn(
-                        icon: listenOnly ? Icons.visibility_rounded : Icons.headphones_rounded,
+                        icon: listenOnly
+                            ? Icons.visibility_rounded
+                            : Icons.headphones_rounded,
                         onTap: onListenOnly,
                         color: listenOnly ? T.sky : p.chromeText,
                         tip: s.listenOnly,
                       ),
-                      _PBtn(icon: Icons.replay_10_rounded, onTap: onBack, color: p.chromeText, tip: '-10s'),
+                      _PBtn(
+                        icon: Icons.replay_10_rounded,
+                        onTap: onBack,
+                        color: p.chromeText,
+                        tip: '-10s',
+                      ),
                       GestureDetector(
                         onTap: onPlay,
                         child: Container(
@@ -1339,17 +2078,37 @@ class _Player extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: p.isDark ? T.amber : const Color(0xFF2B2118),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 4))],
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Icon(
-                            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                            color: p.isDark ? const Color(0xFF1B1B1D) : Colors.white,
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: p.isDark
+                                ? const Color(0xFF1B1B1D)
+                                : Colors.white,
                             size: 32,
                           ),
                         ),
                       ),
-                      _PBtn(icon: Icons.forward_10_rounded, onTap: onForward, color: p.chromeText, tip: '+10s'),
-                      _PBtn(icon: Icons.bedtime_outlined, onTap: () {}, color: p.chromeText, tip: s.sleepTimer),
+                      _PBtn(
+                        icon: Icons.forward_10_rounded,
+                        onTap: onForward,
+                        color: p.chromeText,
+                        tip: '+10s',
+                      ),
+                      _PBtn(
+                        icon: Icons.keyboard_arrow_down_rounded,
+                        onTap: onCollapse,
+                        color: p.chromeText,
+                        tip: s.ar ? 'تصغير المشغل' : 'Collapse player',
+                      ),
                     ],
                   ),
                   Padding(
@@ -1359,18 +2118,30 @@ class _Player extends StatelessWidget {
                       children: [
                         Text(
                           _fmt(pos),
-                          style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
+                          style: TextStyle(
+                            color: p.muted,
+                            fontSize: 11.5,
+                            fontFamily: T.latinUi,
+                          ),
                         ),
                         Flexible(
                           child: Text(
                             'LibriVox · Alice in Wonderland',
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
+                            style: TextStyle(
+                              color: p.muted,
+                              fontSize: 11.5,
+                              fontFamily: T.latinUi,
+                            ),
                           ),
                         ),
                         Text(
                           '-' + _fmt(total - pos),
-                          style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
+                          style: TextStyle(
+                            color: p.muted,
+                            fontSize: 11.5,
+                            fontFamily: T.latinUi,
+                          ),
                         ),
                       ],
                     ),
@@ -1386,7 +2157,11 @@ class _Player extends StatelessWidget {
 }
 
 class _SpeedPill extends StatelessWidget {
-  const _SpeedPill({required this.speed, required this.onTap, required this.palette});
+  const _SpeedPill({
+    required this.speed,
+    required this.onTap,
+    required this.palette,
+  });
   final double speed;
   final VoidCallback onTap;
   final ReadPalette palette;
@@ -1406,7 +2181,12 @@ class _SpeedPill extends StatelessWidget {
         ),
         child: Text(
           '${speed}x',
-          style: TextStyle(color: palette.chromeText, fontWeight: FontWeight.w700, fontSize: 12.5, fontFamily: T.latinUi),
+          style: TextStyle(
+            color: palette.chromeText,
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+            fontFamily: T.latinUi,
+          ),
         ),
       ),
     );
@@ -1414,7 +2194,12 @@ class _SpeedPill extends StatelessWidget {
 }
 
 class _PBtn extends StatelessWidget {
-  const _PBtn({required this.icon, required this.onTap, required this.color, required this.tip});
+  const _PBtn({
+    required this.icon,
+    required this.onTap,
+    required this.color,
+    required this.tip,
+  });
   final IconData icon;
   final VoidCallback onTap;
   final Color color;
@@ -1441,7 +2226,12 @@ class _DisplaySheet extends StatelessWidget {
     final p = ReadPalette.of(state.readTheme);
     return Container(
       margin: const EdgeInsets.all(10),
-      padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        12,
+        18,
+        18 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: p.chrome,
         borderRadius: BorderRadius.circular(28),
@@ -1456,12 +2246,19 @@ class _DisplaySheet extends StatelessWidget {
               width: 42,
               height: 4,
               margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(color: p.rule, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: p.rule,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           Text(
             s.readingTheme,
-            style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+            style: TextStyle(
+              color: p.chromeText,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
           ),
           const SizedBox(height: 10),
           Row(
@@ -1488,7 +2285,11 @@ class _DisplaySheet extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             s.highlightColor,
-            style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+            style: TextStyle(
+              color: p.chromeText,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -1499,7 +2300,9 @@ class _DisplaySheet extends StatelessWidget {
                 GestureDetector(
                   onTap: () => state.setHighlight(i),
                   child: Semantics(
-                    label: state.isAr ? highlightColors[i].nameAr : highlightColors[i].nameEn,
+                    label: state.isAr
+                        ? highlightColors[i].nameAr
+                        : highlightColors[i].nameEn,
                     button: true,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
@@ -1509,11 +2312,19 @@ class _DisplaySheet extends StatelessWidget {
                         color: highlightColors[i].color,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: state.highlightIndex == i ? T.skyDeep : Colors.black.withValues(alpha: 0.08),
+                          color: state.highlightIndex == i
+                              ? T.skyDeep
+                              : Colors.black.withValues(alpha: 0.08),
                           width: state.highlightIndex == i ? 3 : 1,
                         ),
                       ),
-                      child: state.highlightIndex == i ? const Icon(Icons.check_rounded, color: Color(0xFF1E1A14), size: 22) : null,
+                      child: state.highlightIndex == i
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: Color(0xFF1E1A14),
+                              size: 22,
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -1524,7 +2335,11 @@ class _DisplaySheet extends StatelessWidget {
             children: [
               Text(
                 s.fontSize,
-                style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+                style: TextStyle(
+                  color: p.chromeText,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
               ),
               const Spacer(),
               Text(
@@ -1537,14 +2352,29 @@ class _DisplaySheet extends StatelessWidget {
             children: [
               Text(
                 'A',
-                style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 14),
+                style: TextStyle(
+                  color: p.chromeText,
+                  fontFamily: T.bookFont,
+                  fontSize: 14,
+                ),
               ),
               Expanded(
-                child: Slider(value: state.fontSize, min: 14, max: 30, divisions: 16, activeColor: T.skyDeep, onChanged: state.setFontSize),
+                child: Slider(
+                  value: state.fontSize,
+                  min: 14,
+                  max: 30,
+                  divisions: 16,
+                  activeColor: T.skyDeep,
+                  onChanged: state.setFontSize,
+                ),
               ),
               Text(
                 'A',
-                style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 26),
+                style: TextStyle(
+                  color: p.chromeText,
+                  fontFamily: T.bookFont,
+                  fontSize: 26,
+                ),
               ),
             ],
           ),
@@ -1555,7 +2385,13 @@ class _DisplaySheet extends StatelessWidget {
 }
 
 class _ThemeChoice extends StatelessWidget {
-  const _ThemeChoice({required this.theme, required this.selected, required this.label, required this.labelColor, required this.onTap});
+  const _ThemeChoice({
+    required this.theme,
+    required this.selected,
+    required this.label,
+    required this.labelColor,
+    required this.onTap,
+  });
   final ReadTheme theme;
   final bool selected;
   final String label;
@@ -1575,18 +2411,29 @@ class _ThemeChoice extends StatelessWidget {
             decoration: BoxDecoration(
               color: rp.page,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: selected ? T.skyDeep : rp.rule, width: selected ? 2.5 : 1),
+              border: Border.all(
+                color: selected ? T.skyDeep : rp.rule,
+                width: selected ? 2.5 : 1,
+              ),
             ),
             alignment: Alignment.center,
             child: Text(
               'Aa',
-              style: TextStyle(color: rp.text, fontFamily: T.bookFont, fontSize: 22, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: rp.text,
+                fontFamily: T.bookFont,
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             label,
-            style: TextStyle(color: labelColor, fontWeight: selected ? FontWeight.w800 : FontWeight.w600),
+            style: TextStyle(
+              color: labelColor,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
           ),
         ],
       ),

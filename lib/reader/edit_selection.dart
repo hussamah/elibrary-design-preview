@@ -7,11 +7,16 @@ class _EditScope extends InheritedWidget {
   const _EditScope({required this.area, required super.child});
   final _EditSelectionAreaState area;
   @override
-  bool updateShouldNotify(covariant _EditScope oldWidget) => oldWidget.area != area;
+  bool updateShouldNotify(covariant _EditScope oldWidget) =>
+      oldWidget.area != area;
 }
 
 class EditableTextTarget extends StatefulWidget {
-  const EditableTextTarget({super.key, required this.ranges, required this.child});
+  const EditableTextTarget({
+    super.key,
+    required this.ranges,
+    required this.child,
+  });
   final Map<int, (int, int)> ranges;
   final Widget child;
 
@@ -57,7 +62,9 @@ class _EditableTextTargetState extends State<EditableTextTarget> {
     final length = p.text.toPlainText(includeSemanticsLabels: false).length;
     widget.ranges.forEach((word, range) {
       if (range.$2 > length || range.$2 <= range.$1) return;
-      final bs = p.getBoxesForSelection(TextSelection(baseOffset: range.$1, extentOffset: range.$2));
+      final bs = p.getBoxesForSelection(
+        TextSelection(baseOffset: range.$1, extentOffset: range.$2),
+      );
       for (final b in bs) {
         final r = b.toRect();
         if (r.width <= 0 || r.height <= 0) continue;
@@ -102,10 +109,19 @@ class _EditSelectionAreaState extends State<EditSelectionArea> {
     int? best;
     var bestScore = double.infinity;
     for (final (word, r) in _boxes) {
-      final dx = p.dx < r.left ? r.left - p.dx : p.dx > r.right ? p.dx - r.right : 0.0;
-      final dy = p.dy < r.top ? r.top - p.dy : p.dy > r.bottom ? p.dy - r.bottom : 0.0;
+      final dx = p.dx < r.left
+          ? r.left - p.dx
+          : p.dx > r.right
+          ? p.dx - r.right
+          : 0.0;
+      final dy = p.dy < r.top
+          ? r.top - p.dy
+          : p.dy > r.bottom
+          ? p.dy - r.bottom
+          : 0.0;
       final score = dy * 4 + dx;
-      if (maxDistance != null && (dx > maxDistance || dy > maxDistance)) continue;
+      if (maxDistance != null && (dx > maxDistance || dy > maxDistance))
+        continue;
       if (score < bestScore) {
         bestScore = score;
         best = word;

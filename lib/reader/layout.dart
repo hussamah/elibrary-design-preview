@@ -4,7 +4,11 @@ import '../theme.dart';
 import 'content.dart';
 
 class ReaderMetrics {
-  const ReaderMetrics({required this.pageSize, required this.fontSize, required this.palette});
+  const ReaderMetrics({
+    required this.pageSize,
+    required this.fontSize,
+    required this.palette,
+  });
   final Size pageSize;
   final double fontSize;
   final ReadPalette palette;
@@ -17,12 +21,12 @@ class ReaderMetrics {
   double get contentHeight => pageSize.height - padTop - padBottom;
 
   double fontFor(BlockKind k) => switch (k) {
-        BlockKind.chapter => fontSize * 0.78,
-        BlockKind.title => fontSize * 1.55,
-        BlockKind.subtitle => fontSize * 1.22,
-        BlockKind.small => fontSize * 0.82,
-        _ => fontSize,
-      };
+    BlockKind.chapter => fontSize * 0.78,
+    BlockKind.title => fontSize * 1.55,
+    BlockKind.subtitle => fontSize * 1.22,
+    BlockKind.small => fontSize * 0.82,
+    _ => fontSize,
+  };
 
   double get imageHeight => textWidth * 9 / 16;
 }
@@ -47,7 +51,12 @@ TextStyle blockStyle(Block b, ReaderMetrics m, ReadPalette p, {WordStyle? ws}) {
   );
   switch (b.kind) {
     case BlockKind.chapter:
-      style = style.copyWith(letterSpacing: 3, fontWeight: FontWeight.w500, color: p.muted, height: 1.3);
+      style = style.copyWith(
+        letterSpacing: 3,
+        fontWeight: FontWeight.w500,
+        color: p.muted,
+        height: 1.3,
+      );
     case BlockKind.title:
       style = style.copyWith(fontWeight: FontWeight.w600, height: 1.25);
     case BlockKind.subtitle:
@@ -72,13 +81,14 @@ TextStyle blockStyle(Block b, ReaderMetrics m, ReadPalette p, {WordStyle? ws}) {
   return style;
 }
 
-double blockIndentPx(Block b) => b.indent * 22.0 + (b.list != ListKind.none ? 22.0 : 0.0);
+double blockIndentPx(Block b) =>
+    b.indent * 22.0 + (b.list != ListKind.none ? 22.0 : 0.0);
 
 String listMarker(Block b, int number) => switch (b.list) {
-      ListKind.bullet => '•  ',
-      ListKind.numbered => '$number.  ',
-      ListKind.none => '',
-    };
+  ListKind.bullet => '•  ',
+  ListKind.numbered => '$number.  ',
+  ListKind.none => '',
+};
 
 /// Builds the spans for words [start, end) of a block.
 List<InlineSpan> wordSpans(
@@ -104,15 +114,9 @@ List<InlineSpan> wordSpans(
     Color? bg = ws.marker;
     if (isActive) bg = highlight;
     if (isSel) bg = const Color(0xFF6FB7F0).withValues(alpha: 0.45);
-    final style = blockStyle(b, m, p, ws: ws).copyWith(
-      backgroundColor: bg,
-    );
+    final style = blockStyle(b, m, p, ws: ws).copyWith(backgroundColor: bg);
     final text = b.words[w] + (w < b.words.length - 1 ? ' ' : '');
-    spans.add(TextSpan(
-      text: text,
-      style: style,
-      recognizer: null,
-    ));
+    spans.add(TextSpan(text: text, style: style, recognizer: null));
     if (onWordTap != null) {
       // recognizers are attached by caller through WidgetSpan? no; see ReaderText
     }

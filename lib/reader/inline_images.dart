@@ -11,14 +11,33 @@ class InlineImage {
 }
 
 const inlineImages = [
-  InlineImage('assets/images/landscape_meadow.jpg', 'المرج والأرنب', 'Meadow and rabbit'),
-  InlineImage('assets/images/landscape_forest.jpg', 'الغابة السحرية', 'Magical forest'),
-  InlineImage('assets/images/landscape_tea.jpg', 'حديقة الشاي', 'Garden tea party'),
+  InlineImage(
+    'assets/images/landscape_meadow.jpg',
+    'المرج والأرنب',
+    'Meadow and rabbit',
+  ),
+  InlineImage(
+    'assets/images/landscape_forest.jpg',
+    'الغابة السحرية',
+    'Magical forest',
+  ),
+  InlineImage(
+    'assets/images/landscape_tea.jpg',
+    'حديقة الشاي',
+    'Garden tea party',
+  ),
   InlineImage('assets/images/landscape_well.jpg', 'بئر الكتب', 'Well of books'),
 ];
 
 class InlineLandscapeImage extends StatelessWidget {
-  const InlineLandscapeImage({super.key, required this.index, required this.height, required this.onReplace});
+  const InlineLandscapeImage({
+    super.key,
+    required this.index,
+    required this.height,
+    required this.onReplace,
+    this.showControls = true,
+  });
+  final bool showControls;
   final int index;
   final double height;
   final VoidCallback onReplace;
@@ -28,55 +47,76 @@ class InlineLandscapeImage extends StatelessWidget {
     final image = inlineImages[index];
     final ar = AppScope.of(context).isAr;
     final label = ar ? 'تبديل الصورة' : 'Replace image';
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        width: double.infinity,
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              image.path,
-              key: ValueKey(image.path),
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: height,
-              gaplessPlayback: false,
-              semanticLabel: ar ? image.ar : image.en,
-            ),
-            Positioned(
-              top: 6,
-              right: 6,
-              child: Tooltip(
-                message: label,
-                child: Semantics(
-                  button: true,
-                  label: label,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onReplace,
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Center(
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.48),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+    return GestureDetector(
+      onLongPress: onReplace,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                image.path,
+                key: ValueKey(image.path),
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: height,
+                gaplessPlayback: false,
+                semanticLabel: ar ? image.ar : image.en,
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: IgnorePointer(
+                  ignoring: !showControls,
+                  child: ExcludeSemantics(
+                    excluding: !showControls,
+                    child: AnimatedOpacity(
+                      opacity: showControls ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Tooltip(
+                        message: label,
+                        child: Semantics(
+                          button: true,
+                          label: label,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onReplace,
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.48),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.edit_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          child: const Icon(Icons.edit_rounded, color: Colors.white, size: 18),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -96,8 +136,13 @@ Future<int?> showReplaceImageSheet(BuildContext context, int current) {
       child: Container(
         margin: const EdgeInsets.all(10),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * .82),
-        decoration: BoxDecoration(color: p.chrome, borderRadius: BorderRadius.circular(26)),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * .82,
+        ),
+        decoration: BoxDecoration(
+          color: p.chrome,
+          borderRadius: BorderRadius.circular(26),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,7 +152,11 @@ Future<int?> showReplaceImageSheet(BuildContext context, int current) {
                 Expanded(
                   child: Text(
                     ar ? 'تبديل الصورة' : 'Replace image',
-                    style: TextStyle(color: p.chromeText, fontSize: 18, fontWeight: FontWeight.w800),
+                    style: TextStyle(
+                      color: p.chromeText,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -140,7 +189,10 @@ Future<int?> showReplaceImageSheet(BuildContext context, int current) {
                         Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: selected ? T.skyDeep : Colors.transparent, width: 2.5),
+                            border: Border.all(
+                              color: selected ? T.skyDeep : Colors.transparent,
+                              width: 2.5,
+                            ),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(11),
@@ -159,7 +211,9 @@ Future<int?> showReplaceImageSheet(BuildContext context, int current) {
                           style: TextStyle(
                             color: p.chromeText,
                             fontSize: 12.5,
-                            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w500,
                           ),
                         ),
                       ],

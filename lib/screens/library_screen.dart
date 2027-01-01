@@ -1,8 +1,12 @@
+import 'dart:ui' as ui;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/add_pdf_sheet.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/shelf.dart';
 import 'reader_screen.dart';
@@ -38,61 +42,80 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     if (_query.trim().isNotEmpty) {
       final q = _query.toLowerCase();
-      r = r.where((b) => b.title.toLowerCase().contains(q) || b.author.toLowerCase().contains(q));
+      r = r.where(
+        (b) =>
+            b.title.toLowerCase().contains(q) ||
+            b.author.toLowerCase().contains(q),
+      );
     }
     return r.toList();
   }
 
   void _open(Book b) {
-    Navigator.of(context).push(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 420),
-      reverseTransitionDuration: const Duration(milliseconds: 320),
-      pageBuilder: (_, a, _) => ReaderScreen(book: b),
-      transitionsBuilder: (_, a, _, child) {
-        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: c,
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(c),
-            child: child,
-          ),
-        );
-      },
-    ));
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 420),
+        reverseTransitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, a, _) => ReaderScreen(book: b),
+        transitionsBuilder: (_, a, _, child) {
+          final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+          return FadeTransition(
+            opacity: c,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(c),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
-  void _bookMenu(Book b) {
+  void _bookMenu(Book b) => _showBookSheet(b);
+
+  void _changeCover(Book b) => _showBookSheet(b, changeCover: true);
+
+  void _showBookSheet(Book b, {bool changeCover = false}) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => _BookSheet(book: b, onOpen: () => _open(b)),
+      builder: (_) => _BookSheet(
+        book: b,
+        onOpen: () => _open(b),
+        initialPicking: changeCover,
+      ),
     );
   }
 
-  void _addSheet() {
-    final s = S.of(AppScope.of(context));
-    showModalBottomSheet(
+  Future<void> _addSheet() async {
+    final book = await showModalBottomSheet<Book>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (_) => _SheetFrame(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(s.addBook, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: T.textOnNavy)),
-            Text(s.addBookSub, style: const TextStyle(fontSize: 13, color: T.mutedOnNavy)),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(child: _AddOption(icon: Icons.picture_as_pdf_rounded, label: s.pickPdf)),
-              const SizedBox(width: 12),
-              Expanded(child: _AddOption(icon: Icons.image_rounded, label: s.pickImages)),
-            ]),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (_) => const AddPdfSheet(),
     );
+    if (book != null && mounted) {
+      setState(() {
+        _filter = 0;
+        _query = '';
+        _searchCtrl.clear();
+        _searching = false;
+      });
+      final ar = AppScope.of(context).isAr;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ar ? 'تمت إضافة الكتاب إلى مكتبتك' : 'Book added to your library',
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -108,155 +131,189 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ];
     final labels = [s.all, s.readingNow, s.upNext, s.finished];
 
-    return LayoutBuilder(builder: (context, box) {
-      final w = box.maxWidth;
-      final contentW = w > 900 ? 900.0 : w;
-      final perShelfTarget = contentW < 420 ? 4 : contentW < 640 ? 5 : contentW < 900 ? 7 : 8;
-      final bookW = ((contentW - 28 - (perShelfTarget - 1) * 10) / perShelfTarget).clamp(64.0, 118.0);
-      final bookH = bookW * 1.52;
-      final perShelf = ((contentW - 28 + 6) / (bookW + 9)).floor().clamp(3, 12);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final contentW = w > 900 ? 900.0 : w;
+        final perShelfTarget = contentW < 420
+            ? 4
+            : contentW < 640
+            ? 5
+            : contentW < 900
+            ? 7
+            : 8;
+        final bookW =
+            ((contentW - 28 - (perShelfTarget - 1) * 10) / perShelfTarget)
+                .clamp(64.0, 118.0);
+        final bookH = bookW * 1.52;
+        final perShelf = ((contentW - 28 + 6) / (bookW + 9)).floor().clamp(
+          3,
+          12,
+        );
 
-      final rows = <List<Book>>[];
-      for (var i = 0; i < books.length; i += perShelf) {
-        rows.add(books.sublist(i, (i + perShelf).clamp(0, books.length)));
-      }
+        final rows = <List<Book>>[];
+        for (var i = 0; i < books.length; i += perShelf) {
+          rows.add(books.sublist(i, (i + perShelf).clamp(0, books.length)));
+        }
 
-      return Stack(
-        children: [
-          // Background: navy with a soft vignette and faint wall texture.
-          const Positioned.fill(child: _NavyWall()),
-          Positioned.fill(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).top + 76)),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.myLibrary,
-                                    style: const TextStyle(
-                                      fontSize: 30,
-                                      fontWeight: FontWeight.w800,
-                                      color: T.textOnNavy,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  Text(
-                                    s.booksCount(state.books.length),
-                                    style: const TextStyle(fontSize: 14, color: T.mutedOnNavy),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _RoundIcon(
-                              icon: _searching ? Icons.close_rounded : Icons.search_rounded,
-                              tooltip: s.search,
-                              onTap: () => setState(() {
-                                _searching = !_searching;
-                                if (!_searching) {
-                                  _query = '';
-                                  _searchCtrl.clear();
-                                }
-                              }),
-                            ),
-                            const SizedBox(width: 10),
-                            const _OwlBadge(),
-                          ],
+        return Stack(
+          children: [
+            // Background: navy with a soft vignette and faint wall texture.
+            const Positioned.fill(child: _NavyWall()),
+            Positioned.fill(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: MediaQuery.paddingOf(context).top + 76,
                         ),
                       ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          child: _searching
-                              ? _SearchField(
-                                  key: const ValueKey('search'),
-                                  controller: _searchCtrl,
-                                  hint: s.searchHint,
-                                  onChanged: (v) => setState(() => _query = v),
-                                  onClose: () => setState(() {
-                                    _searching = false;
-                                    _query = '';
-                                    _searchCtrl.clear();
-                                  }),
-                                )
-                              : SingleChildScrollView(
-                                  key: const ValueKey('chips'),
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      for (var i = 0; i < 4; i++)
-                                        Padding(
-                                          padding: const EdgeInsetsDirectional.only(end: 8),
-                                          child: _Chip(
-                                            label: '${labels[i]} (${counts[i]})',
-                                            selected: _filter == i,
-                                            onTap: () => setState(() => _filter = i),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    if (rows.isEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.all(40),
-                          child: Center(
-                            child: Text(s.noResults, style: const TextStyle(color: T.mutedOnNavy, fontSize: 16)),
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.myLibrary,
+                                      style: const TextStyle(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w800,
+                                        color: T.textOnNavy,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.booksCount(state.books.length),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: T.mutedOnNavy,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _RoundIcon(
+                                icon: _searching
+                                    ? Icons.close_rounded
+                                    : Icons.search_rounded,
+                                tooltip: s.search,
+                                onTap: () => setState(() {
+                                  _searching = !_searching;
+                                  if (!_searching) {
+                                    _query = '';
+                                    _searchCtrl.clear();
+                                  }
+                                }),
+                              ),
+                              const SizedBox(width: 10),
+                              const _OwlBadge(),
+                            ],
                           ),
                         ),
                       ),
-                    SliverList.builder(
-                      itemCount: rows.length + (rows.isEmpty ? 0 : 1),
-                      itemBuilder: (context, i) {
-                        if (i == rows.length) {
-                          // empty shelf below for depth
-                          return const Padding(
-                            padding: EdgeInsets.only(top: 70),
-                            child: WoodPlank(),
-                          );
-                        }
-                        return Padding(
-                          padding: EdgeInsets.only(top: i == 0 ? 14 : 22),
-                          child: ShelfRow(
-                            books: rows[i],
-                            bookWidth: bookW,
-                            bookHeight: bookH,
-                            seed: i,
-                            onTap: _open,
-                            onLongPress: _bookMenu,
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            child: _searching
+                                ? _SearchField(
+                                    key: const ValueKey('search'),
+                                    controller: _searchCtrl,
+                                    hint: s.searchHint,
+                                    onChanged: (v) =>
+                                        setState(() => _query = v),
+                                    onClose: () => setState(() {
+                                      _searching = false;
+                                      _query = '';
+                                      _searchCtrl.clear();
+                                    }),
+                                  )
+                                : SingleChildScrollView(
+                                    key: const ValueKey('chips'),
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        for (var i = 0; i < 4; i++)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  end: 8,
+                                                ),
+                                            child: _Chip(
+                                              label:
+                                                  '${labels[i]} (${counts[i]})',
+                                              selected: _filter == i,
+                                              onTap: () =>
+                                                  setState(() => _filter = i),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                           ),
-                        );
-                      },
-                    ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                  ],
+                        ),
+                      ),
+                      if (rows.isEmpty)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.all(40),
+                            child: Center(
+                              child: Text(
+                                s.noResults,
+                                style: const TextStyle(
+                                  color: T.mutedOnNavy,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      SliverList.builder(
+                        itemCount: rows.length + (rows.isEmpty ? 0 : 1),
+                        itemBuilder: (context, i) {
+                          if (i == rows.length) {
+                            // empty shelf below for depth
+                            return const Padding(
+                              padding: EdgeInsets.only(top: 70),
+                              child: WoodPlank(),
+                            );
+                          }
+                          return Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 14 : 22),
+                            child: ShelfRow(
+                              books: rows[i],
+                              bookWidth: bookW,
+                              bookHeight: bookH,
+                              seed: i,
+                              onTap: _bookMenu,
+                              onLongPress: _changeCover,
+                            ),
+                          );
+                        },
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: 18,
-            bottom: 22 + MediaQuery.paddingOf(context).bottom,
-            child: _Fab(onTap: _addSheet, label: s.addBook),
-          ),
-        ],
-      );
-    });
+            Positioned(
+              right: 18,
+              bottom: 22 + MediaQuery.paddingOf(context).bottom,
+              child: _Fab(onTap: _addSheet, label: s.addBook),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -307,8 +364,16 @@ class _OwlBadge extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color(0xFF1E3A34), Color(0xFF0F2220)],
         ),
-        border: Border.all(color: const Color(0xFF7ED6B5).withValues(alpha: 0.35), width: 1.2),
-        boxShadow: [BoxShadow(color: const Color(0xFF7ED6B5).withValues(alpha: 0.18), blurRadius: 16)],
+        border: Border.all(
+          color: const Color(0xFF7ED6B5).withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF7ED6B5).withValues(alpha: 0.18),
+            blurRadius: 16,
+          ),
+        ],
       ),
       child: const Center(child: Text('🦉', style: TextStyle(fontSize: 26))),
     );
@@ -316,7 +381,11 @@ class _OwlBadge extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.onTap});
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -339,7 +408,13 @@ class _Chip extends StatelessWidget {
             color: selected ? T.sky : T.navyChip,
             border: Border.all(color: selected ? T.sky : T.navyLine),
             boxShadow: selected
-                ? [BoxShadow(color: T.sky.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4))]
+                ? [
+                    BoxShadow(
+                      color: T.sky.withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
                 : null,
           ),
           child: Text(
@@ -347,7 +422,9 @@ class _Chip extends StatelessWidget {
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              color: selected ? const Color(0xFF062033) : const Color(0xFFC3CDD8),
+              color: selected
+                  ? const Color(0xFF062033)
+                  : const Color(0xFFC3CDD8),
             ),
           ),
         ),
@@ -419,7 +496,10 @@ class _SearchField extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(onPressed: onClose, icon: const Icon(Icons.close_rounded, color: T.mutedOnNavy)),
+          IconButton(
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, color: T.mutedOnNavy),
+          ),
         ],
       ),
     );
@@ -449,11 +529,23 @@ class _Fab extends StatelessWidget {
               colors: [Color(0xFF8CCBF7), T.skyDeep],
             ),
             boxShadow: [
-              BoxShadow(color: T.sky.withValues(alpha: 0.45), blurRadius: 22, offset: const Offset(0, 8)),
-              BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 3)),
+              BoxShadow(
+                color: T.sky.withValues(alpha: 0.45),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.4),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
             ],
           ),
-          child: const Icon(Icons.layers_rounded, color: Color(0xFF062033), size: 26),
+          child: const Icon(
+            Icons.layers_rounded,
+            color: Color(0xFF062033),
+            size: 26,
+          ),
         ),
       ),
     );
@@ -468,12 +560,19 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.all(10),
-      padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        10,
+        20,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFF111C2A),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: T.navyLine),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 30)],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 30),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -482,7 +581,10 @@ class _SheetFrame extends StatelessWidget {
             width: 42,
             height: 4,
             margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(color: T.navyLine, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(
+              color: T.navyLine,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
           child,
         ],
@@ -491,47 +593,56 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-class _AddOption extends StatelessWidget {
-  const _AddOption({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        height: 96,
-        decoration: BoxDecoration(
-          color: T.navyChip,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: T.navyLine),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: T.sky, size: 30),
-            const SizedBox(height: 8),
-            Text(label, style: const TextStyle(color: T.textOnNavy, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _BookSheet extends StatefulWidget {
-  const _BookSheet({required this.book, required this.onOpen});
+  const _BookSheet({
+    required this.book,
+    required this.onOpen,
+    this.initialPicking = false,
+  });
   final Book book;
   final VoidCallback onOpen;
+  final bool initialPicking;
 
   @override
   State<_BookSheet> createState() => _BookSheetState();
 }
 
 class _BookSheetState extends State<_BookSheet> {
-  bool _picking = false;
+  late bool _picking = widget.initialPicking;
+  bool _loadingImage = false;
+  String? _imageError;
+
+  Future<void> _pickImage() async {
+    if (_loadingImage) return;
+    final state = AppScope.of(context);
+    final book = widget.book;
+    final ar = state.isAr;
+    setState(() {
+      _loadingImage = true;
+      _imageError = null;
+    });
+    try {
+      final file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      frame.image.dispose();
+      codec.dispose();
+      state.setCoverImage(book, bytes);
+    } catch (e) {
+      debugPrint('Cover image selection failed: $e');
+      if (mounted) {
+        setState(() {
+          _imageError = ar
+              ? 'تعذّر فتح الصورة. اختار صورة بصيغة JPG أو PNG أو WebP.'
+              : 'Could not open the image. Choose a JPG, PNG, or WebP image.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingImage = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -539,134 +650,272 @@ class _BookSheetState extends State<_BookSheet> {
     final s = S.of(state);
     final b = widget.book;
     return _SheetFrame(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              BookCover(book: b, width: 58, height: 88, progressBar: false),
-              const SizedBox(width: 14),
-              Expanded(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                BookCover(book: b, width: 58, height: 88, progressBar: false),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          b.title,
+                          style: const TextStyle(
+                            fontFamily: T.bookFont,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: T.textOnNavy,
+                          ),
+                        ),
+                        Text(
+                          b.author,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: T.mutedOnNavy,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!_picking)
+                  PopupMenuButton<String>(
+                    key: const ValueKey('book-more-actions'),
+                    tooltip: state.isAr ? 'المزيد' : 'More',
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      color: T.textOnNavy,
+                    ),
+                    color: T.navyCard,
+                    onSelected: (value) {
+                      if (value == 'cover') setState(() => _picking = true);
+                      if (value == 'restore') state.restoreCover(b);
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'cover',
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.image_outlined,
+                              color: T.sky,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              s.changeCover,
+                              style: const TextStyle(color: T.textOnNavy),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (b.coverImage != null ||
+                          !identical(b.cover, b.originalCover))
+                        PopupMenuItem(
+                          value: 'restore',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.restore_rounded,
+                                color: T.sky,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                state.isAr
+                                    ? 'إرجاع الغلاف الأصلي'
+                                    : 'Restore original cover',
+                                style: const TextStyle(color: T.textOnNavy),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (!_picking) ...[
+              _SheetAction(
+                icon: Icons.menu_book_rounded,
+                label: s.openBook,
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onOpen();
+                },
+              ),
+              const SizedBox(height: 8),
+              _SheetAction(
+                icon: Icons.image_outlined,
+                label: s.changeCover,
+                highlight: true,
+                onTap: () => setState(() => _picking = true),
+              ),
+            ] else ...[
+              Text(
+                s.changeCover,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: T.textOnNavy,
+                ),
+              ),
+              Text(
+                s.changeCoverSub,
+                style: const TextStyle(fontSize: 12.5, color: T.mutedOnNavy),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const ValueKey('cover-from-device'),
+                onPressed: _loadingImage ? null : _pickImage,
+                style: FilledButton.styleFrom(
+                  backgroundColor: T.sky,
+                  foregroundColor: const Color(0xFF062033),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: _loadingImage
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(
+                  state.isAr
+                      ? 'اختيار صورة من جهازي'
+                      : 'Choose an image from my device',
+                  style: const TextStyle(
+                    fontFamily: T.uiFont,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (_imageError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _imageError!,
+                    style: const TextStyle(
+                      color: Color(0xFFFFB4AB),
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Text(
+                s.sampleCovers,
+                style: const TextStyle(
+                  color: T.textOnNavy,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 132,
                 child: Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(b.title,
-                          style: const TextStyle(
-                              fontFamily: T.bookFont, fontSize: 19, fontWeight: FontWeight.w700, color: T.textOnNavy)),
-                      Text(b.author, style: const TextStyle(fontSize: 13, color: T.mutedOnNavy)),
-                    ],
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: coverChoices.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, i) {
+                      final c = coverChoices[i];
+                      final selected =
+                          b.coverImage == null && identical(b.cover, c);
+                      final preview = Book(
+                        id: 'p',
+                        title: b.title,
+                        author: b.author,
+                        status: b.status,
+                        cover: c,
+                      );
+                      return GestureDetector(
+                        onTap: () => state.setCover(b, c),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: selected ? T.sky : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: BookCover(
+                            book: preview,
+                            width: 76,
+                            height: 116,
+                            progressBar: false,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const ValueKey('restore-original-cover'),
+                onPressed: _loadingImage ? null : () => state.restoreCover(b),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: T.textOnNavy,
+                  side: const BorderSide(color: T.navyLine),
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.restore_rounded, size: 20),
+                label: Text(
+                  state.isAr ? 'إرجاع الغلاف الأصلي' : 'Restore original cover',
+                  style: const TextStyle(fontFamily: T.uiFont),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                style: FilledButton.styleFrom(
+                  backgroundColor: T.sky,
+                  foregroundColor: const Color(0xFF062033),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  s.done,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          if (!_picking) ...[
-            _SheetAction(
-              icon: Icons.menu_book_rounded,
-              label: s.openBook,
-              onTap: () {
-                Navigator.pop(context);
-                widget.onOpen();
-              },
-            ),
-            const SizedBox(height: 8),
-            _SheetAction(
-              icon: Icons.image_outlined,
-              label: s.changeCover,
-              highlight: true,
-              onTap: () => setState(() => _picking = true),
-            ),
-          ] else ...[
-            Text(s.changeCover, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: T.textOnNavy)),
-            Text(s.changeCoverSub, style: const TextStyle(fontSize: 12.5, color: T.mutedOnNavy)),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 132,
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: coverChoices.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, i) {
-                    if (i == 0) {
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(s.mockNote),
-                            behavior: SnackBarBehavior.floating,
-                          ));
-                        },
-                        child: Container(
-                          width: 80,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: T.sky.withValues(alpha: 0.6), width: 1.4),
-                            color: T.navyChip,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.add_photo_alternate_outlined, color: T.sky, size: 28),
-                              const SizedBox(height: 6),
-                              Text(s.fromDevice,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(color: T.sky, fontSize: 12, fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                    final c = coverChoices[i - 1];
-                    final selected = identical(b.cover, c);
-                    final preview = Book(
-                      id: 'p',
-                      title: b.title,
-                      author: b.author,
-                      status: b.status,
-                      cover: c,
-                    );
-                    return GestureDetector(
-                      onTap: () => state.setCover(b, c),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: selected ? T.sky : Colors.transparent, width: 2),
-                        ),
-                        child: BookCover(book: preview, width: 76, height: 116, progressBar: false),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              style: FilledButton.styleFrom(
-                backgroundColor: T.sky,
-                foregroundColor: const Color(0xFF062033),
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: Text(s.done, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
 class _SheetAction extends StatelessWidget {
-  const _SheetAction({required this.icon, required this.label, required this.onTap, this.highlight = false});
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlight = false,
+  });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -683,15 +932,22 @@ class _SheetAction extends StatelessWidget {
         decoration: BoxDecoration(
           color: highlight ? T.sky.withValues(alpha: 0.14) : T.navyChip,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: highlight ? T.sky.withValues(alpha: 0.5) : T.navyLine),
+          border: Border.all(
+            color: highlight ? T.sky.withValues(alpha: 0.5) : T.navyLine,
+          ),
         ),
         child: Row(
           children: [
             Icon(icon, color: highlight ? T.sky : T.textOnNavy),
             const SizedBox(width: 12),
-            Text(label,
-                style: TextStyle(
-                    color: highlight ? T.sky : T.textOnNavy, fontWeight: FontWeight.w700, fontSize: 15.5)),
+            Text(
+              label,
+              style: TextStyle(
+                color: highlight ? T.sky : T.textOnNavy,
+                fontWeight: FontWeight.w700,
+                fontSize: 15.5,
+              ),
+            ),
           ],
         ),
       ),

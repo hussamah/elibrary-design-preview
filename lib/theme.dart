@@ -98,10 +98,10 @@ class ReadPalette {
   );
 
   static ReadPalette of(ReadTheme t) => switch (t) {
-        ReadTheme.white => white,
-        ReadTheme.sepia => sepia,
-        ReadTheme.black => black,
-      };
+    ReadTheme.white => white,
+    ReadTheme.sepia => sepia,
+    ReadTheme.black => black,
+  };
 }
 
 /// Highlight colours the reader can pick.

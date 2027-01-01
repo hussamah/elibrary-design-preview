@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../app_state.dart';
 import '../theme.dart';
 import 'inline_images.dart';
 import 'edit_selection.dart';
@@ -26,6 +25,8 @@ class ReaderPaintContext {
     this.onEditSelect,
     this.onPlayNote,
     this.onToggleTask,
+    this.onContentTap,
+    this.showImageControls = true,
   });
 
   final ReaderMetrics metrics;
@@ -42,10 +43,17 @@ class ReaderPaintContext {
   final void Function(int start, int end)? onEditSelect;
   final void Function(String note)? onPlayNote;
   final void Function(Block block)? onToggleTask;
+  final ValueChanged<Offset>? onContentTap;
+  final bool showImageControls;
 }
 
 class FragmentView extends StatefulWidget {
-  const FragmentView({super.key, required this.fragment, required this.ctx, required this.number});
+  const FragmentView({
+    super.key,
+    required this.fragment,
+    required this.ctx,
+    required this.number,
+  });
   final Fragment fragment;
   final ReaderPaintContext ctx;
   final int number; // list number
@@ -85,6 +93,7 @@ class _FragmentViewState extends State<FragmentView> {
         child: InlineLandscapeImage(
           index: b.imageIndex,
           height: m.imageHeight,
+          showControls: ctx.showImageControls,
           onReplace: () => ctx.onReplaceImage?.call(b),
         ),
       );
@@ -104,7 +113,9 @@ class _FragmentViewState extends State<FragmentView> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Material(
-              color: p.isDark ? const Color(0xFF20252B) : p.text.withValues(alpha: .06),
+              color: p.isDark
+                  ? const Color(0xFF20252B)
+                  : p.text.withValues(alpha: .06),
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
@@ -116,8 +127,12 @@ class _FragmentViewState extends State<FragmentView> {
                 child: Row(
                   children: [
                     const SizedBox(width: 10),
-                    Icon(b.taskDone ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                        color: b.taskDone ? const Color(0xFF3DAA6D) : p.text),
+                    Icon(
+                      b.taskDone
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank_rounded,
+                      color: b.taskDone ? const Color(0xFF3DAA6D) : p.text,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -128,7 +143,9 @@ class _FragmentViewState extends State<FragmentView> {
                           fontFamily: T.bookFont,
                           fontSize: 16,
                           color: b.taskDone ? p.muted : p.text,
-                          decoration: b.taskDone ? TextDecoration.lineThrough : TextDecoration.none,
+                          decoration: b.taskDone
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
                         ),
                       ),
                     ),
@@ -154,9 +171,13 @@ class _FragmentViewState extends State<FragmentView> {
       final ws = b.styles[w];
       final g = ctx.globalWord(f.block, w);
       final isActive = ctx.activeChunk != null && g == ctx.activeChunk;
-      final isSel = ctx.selection != null && g >= ctx.selection!.$1 && g <= ctx.selection!.$2;
+      final isSel =
+          ctx.selection != null &&
+          g >= ctx.selection!.$1 &&
+          g <= ctx.selection!.$2;
       Color? bg = ws.marker;
-      if (isSel && ws.marker == null) bg = const Color(0xFF5AA9E6).withValues(alpha: p.isDark ? 0.55 : 0.40);
+      if (isSel && ws.marker == null)
+        bg = const Color(0xFF5AA9E6).withValues(alpha: p.isDark ? 0.55 : 0.40);
       var style = blockStyle(b, m, p, ws: ws);
       if (bg != null) {
         // keep text readable on dark backgrounds
@@ -179,52 +200,67 @@ class _FragmentViewState extends State<FragmentView> {
       }
       TapGestureRecognizer? rec;
       if (ctx.onWordTap != null && !ctx.editMode) {
-        rec = TapGestureRecognizer()..onTap = () => ctx.onWordTap!(f.block, w);
+        rec = TapGestureRecognizer();
+        if (ctx.onContentTap != null) {
+          rec.onTapUp = (details) => ctx.onContentTap!(details.globalPosition);
+        } else {
+          rec.onTap = () => ctx.onWordTap!(f.block, w);
+        }
         _recognizers.add(rec);
       }
       if (isActive && !isSel) {
         style = style.copyWith(
-          color: ctx.highlight.computeLuminance() > 0.45 ? const Color(0xFF1E1A14) : style.color,
+          color: ctx.highlight.computeLuminance() > 0.45
+              ? const Color(0xFF1E1A14)
+              : style.color,
         );
       }
       final wordText = b.words[w] + (w < b.words.length - 1 ? ' ' : '');
       ranges[g] = (offset, offset + b.words[w].length);
       offset += wordText.length;
-      spans.add(TextSpan(
-        text: wordText,
-        style: style,
-        recognizer: rec,
-      ));
+      spans.add(TextSpan(text: wordText, style: style, recognizer: rec));
       if (ws.audioNote != null) {
-        spans.add(WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Semantics(
-            button: true,
-            label: 'Play audio note',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => ctx.onPlayNote?.call(ws.audioNote!),
-              child: SizedBox(
-                width: 30,
-                height: 26,
-                child: Center(
-                  child: Container(
-                    width: 25,
-                    height: 24,
-                    decoration: const BoxDecoration(color: Color(0xFF286B9E), shape: BoxShape.circle),
-                    child: const Icon(Icons.volume_up_rounded, size: 16, color: Colors.white),
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Semantics(
+              button: true,
+              label: 'Play audio note',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => ctx.onPlayNote?.call(ws.audioNote!),
+                child: SizedBox(
+                  width: 30,
+                  height: 26,
+                  child: Center(
+                    child: Container(
+                      width: 25,
+                      height: 24,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF286B9E),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.volume_up_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ));
+        );
         offset += 1;
       }
     }
 
-    TextAlign align = b.align ??
-        (b.kind == BlockKind.chapter || b.kind == BlockKind.title ? TextAlign.center : TextAlign.left);
+    TextAlign align =
+        b.align ??
+        (b.kind == BlockKind.chapter || b.kind == BlockKind.title
+            ? TextAlign.center
+            : TextAlign.left);
     if (b.kind == BlockKind.chapter || b.kind == BlockKind.title) {
       align = b.align ?? TextAlign.center;
     }
@@ -247,7 +283,11 @@ class _FragmentViewState extends State<FragmentView> {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Padding(
-        padding: EdgeInsets.only(top: topPad, bottom: bottomPad, left: blockIndentPx(b)),
+        padding: EdgeInsets.only(
+          top: topPad,
+          bottom: bottomPad,
+          left: blockIndentPx(b),
+        ),
         // Match the plain text measurement used for pagination.
         child: DefaultTextStyle(
           style: base,
@@ -258,10 +298,7 @@ class _FragmentViewState extends State<FragmentView> {
             fontSize: m.fontFor(b.kind),
             child: EditableTextTarget(
               ranges: ranges,
-              child: Text.rich(
-                TextSpan(children: spans),
-                textAlign: align,
-              ),
+              child: Text.rich(TextSpan(children: spans), textAlign: align),
             ),
           ),
         ),
@@ -271,7 +308,11 @@ class _FragmentViewState extends State<FragmentView> {
 }
 
 class _InsertCard extends StatelessWidget {
-  const _InsertCard({required this.icon, required this.label, required this.palette});
+  const _InsertCard({
+    required this.icon,
+    required this.label,
+    required this.palette,
+  });
   final IconData icon;
   final String label;
   final ReadPalette palette;
@@ -282,7 +323,9 @@ class _InsertCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: palette.isDark ? const Color(0xFF1D2228) : Colors.white.withValues(alpha: 0.7),
+        color: palette.isDark
+            ? const Color(0xFF1D2228)
+            : Colors.white.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: palette.rule),
       ),
@@ -291,9 +334,15 @@ class _InsertCard extends StatelessWidget {
           Icon(icon, color: palette.text),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(label,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(fontFamily: T.bookFont, color: palette.text, fontSize: 15)),
+            child: Text(
+              label,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontFamily: T.bookFont,
+                color: palette.text,
+                fontSize: 15,
+              ),
+            ),
           ),
         ],
       ),
@@ -314,11 +363,22 @@ List<List<Fragment>> paginate(List<Block> blocks, ReaderMetrics m) {
     if (b.kind == BlockKind.audio || b.kind == BlockKind.task) return 64;
     final base = blockStyle(b, m, m.palette);
     final spans = <InlineSpan>[];
-    if (!continued && b.list != ListKind.none) spans.add(TextSpan(text: listMarker(b, 1), style: base));
+    if (!continued && b.list != ListKind.none)
+      spans.add(TextSpan(text: listMarker(b, 1), style: base));
     for (var w = s; w < e; w++) {
-            spans.add(TextSpan(text: b.words[w] + (w < e - 1 ? ' ' : ''), style: blockStyle(b, m, m.palette, ws: b.styles[w])));
+      spans.add(
+        TextSpan(
+          text: b.words[w] + (w < e - 1 ? ' ' : ''),
+          style: blockStyle(b, m, m.palette, ws: b.styles[w]),
+        ),
+      );
       if (b.styles[w].audioNote != null) {
-        spans.add(const WidgetSpan(alignment: PlaceholderAlignment.middle, child: SizedBox(width: 30, height: 26)));
+        spans.add(
+          const WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: SizedBox(width: 30, height: 26),
+          ),
+        );
       }
     }
     final tp = TextPainter(
@@ -326,12 +386,20 @@ List<List<Fragment>> paginate(List<Block> blocks, ReaderMetrics m) {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
     );
-    final notes = [for (var w = s; w < e; w++) if (b.styles[w].audioNote != null) w].length;
+    final notes = [
+      for (var w = s; w < e; w++)
+        if (b.styles[w].audioNote != null) w,
+    ].length;
     if (notes > 0) {
-      tp.setPlaceholderDimensions(List.filled(notes, const PlaceholderDimensions(
-        size: Size(30, 26),
-        alignment: PlaceholderAlignment.middle,
-      )));
+      tp.setPlaceholderDimensions(
+        List.filled(
+          notes,
+          const PlaceholderDimensions(
+            size: Size(30, 26),
+            alignment: PlaceholderAlignment.middle,
+          ),
+        ),
+      );
     }
     tp.layout(maxWidth: width - blockIndentPx(b));
     final topPad = continued
