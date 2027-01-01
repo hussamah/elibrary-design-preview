@@ -1,17 +1,23 @@
-# elibrary_design_preview
+# E-Library Design Preview
 
-A new Flutter project.
+Clickable Flutter web design preview (mockup with sample data) for a personal English e-library and read-along app.
 
-## Getting Started
+- Library: dark navy wooden shelves, floating pill navigation, filters, generated covers, cover picker.
+- Reader: reflowed Alice in Wonderland (public domain) with a John Tenniel illustration, a 3-word highlight that follows simulated audio, page-curl turning, white / sepia / black reading themes, highlight colour picker, font size.
+- Edit mode: text formatting toolbar (sizes, bold, italic, underline, strikethrough, lists, alignment, indent, highlighter pens, add audio / picture / task).
+- Arabic UI by default, with an Arabic / English switch.
 
-This project is a starting point for a Flutter application.
+## Run
 
-A few resources to get you started if this is your first Flutter project:
+```
+flutter pub get
+flutter run -d chrome
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Web build for GitHub Pages
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter build web --release --base-href /elibrary-design-preview/ --no-web-resources-cdn
+```
+
+The release build is also committed in `docs/` so GitHub Pages can serve it from the `main` branch, `/docs` folder.
