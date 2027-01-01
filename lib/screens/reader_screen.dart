@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 
 import 'package:flutter/material.dart';
 
@@ -9,6 +13,9 @@ import '../widgets/page_curl.dart';
 import '../reader/content.dart';
 import '../reader/edit_toolbar.dart';
 import '../reader/fragment_view.dart';
+import '../reader/liquid_highlight.dart';
+import '../reader/inline_images.dart';
+import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
 
 class ReaderScreen extends StatefulWidget {
@@ -20,7 +27,12 @@ class ReaderScreen extends StatefulWidget {
 }
 
 class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderStateMixin {
-  final List<Block> blocks = sampleChapter();
+  static final Map<String, List<Block>> _savedEdits = {};
+  late final List<Block> blocks = _savedEdits.putIfAbsent(widget.book.id, sampleChapter);
+  int? _selectionAnchor;
+  (int, int)? _editAnchor;
+  AudioPlayer? _notePlayer;
+  Timer? _noteTimer;
   final _curlKey = GlobalKey<PageCurlViewState>();
 
   int pageIndex = 0;
@@ -32,6 +44,16 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   late final AnimationController _playerAnim;
   late final Animation<double> _playerSlide;
   Timer? _timer;
+  final AudioPlayer _audio = AudioPlayer();
+  final ValueNotifier<double> _audioSeconds = ValueNotifier<double>(0);
+  late final Future<void> _audioLoading;
+  StreamSubscription<PlayerState>? _audioSub;
+  List<double> _wordStarts = [];
+  double _audioDuration = 1;
+  bool _audioReady = false;
+  bool _seekingAudio = false;
+  int _seekGeneration = 0;
+  double _appliedSpeed = 1;
   bool editMode = false;
   bool showChrome = true;
   (int, int)? selection;
@@ -60,14 +82,87 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       }
     });
     _reindex();
-    _schedule();
+    _audioLoading = _loadAudio();
+  }
+
+  Duration _duration(double seconds) => Duration(microseconds: (seconds * 1000000).round());
+
+  Future<void> _loadAudio() async {
+    try {
+      final data = jsonDecode(await rootBundle.loadString('assets/audio/alice_chapter1_words.json')) as Map<String, dynamic>;
+      final words = data['words'] as List<dynamic>;
+      _wordStarts = [for (final w in words) ((w as Map<String, dynamic>)['start'] as num).toDouble()];
+      _audioDuration = (data['duration'] as num).toDouble();
+      if (!mounted) return;
+      final d = await _audio.setAsset('assets/audio/alice_chapter1.mp3');
+      if (!mounted) return;
+      if (d != null && d > Duration.zero) _audioDuration = d.inMicroseconds / 1000000;
+      _audioReady = true;
+      _audioSub = _audio.playerStateStream.listen((ps) {
+        if (mounted && audioActive && ps.processingState == ProcessingState.completed) {
+          setState(_finishAfterEnd);
+        }
+      });
+      if (chunk > 0) await _audio.seek(_duration(_audioSeconds.value));
+    } catch (e) {
+      debugPrint('Audio loading failed: $e');
+    }
+  }
+
+  int _wordAt(double seconds) {
+    if (_wordStarts.isEmpty) return 0;
+    var lo = 0;
+    var hi = _wordStarts.length - 1;
+    var result = 0;
+    while (lo <= hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (_wordStarts[mid] <= seconds + 0.015) {
+        result = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return result.clamp(0, _totalWords - 1);
+  }
+
+  double _timeOfWord(int word) {
+    if (_wordStarts.isEmpty || word <= 0) return 0;
+    return _wordStarts[word.clamp(0, _wordStarts.length - 1)];
+  }
+
+  void _setAudioPosition(double seconds) {
+    final target = seconds.clamp(0.0, _audioDuration).toDouble();
+    _audioSeconds.value = target;
+    chunk = _wordAt(target);
+    final generation = ++_seekGeneration;
+    _seekingAudio = true;
+    unawaited(() async {
+      await _audioLoading;
+      if (!mounted || generation != _seekGeneration) return;
+      try {
+        if (_audioReady) await _audio.seek(_duration(target));
+      } finally {
+        if (generation == _seekGeneration) _seekingAudio = false;
+      }
+    }());
+  }
+
+  void _seek(double seconds, {bool skipEnd = false}) {
+    if (skipEnd && seconds >= _audioDuration) {
+      setState(_finishAfterEnd);
+      return;
+    }
+    setState(() => _setAudioPosition(seconds));
+    _userBrowsing = false;
+    _followPage();
   }
 
   void _captureAnchor() {
     _resizeAnchor = null;
     if (pages.isEmpty || pageIndex >= pages.length) return;
-    if (!_userBrowsing && _pageOfChunk(chunk) == pageIndex && chunk * 3 < _totalWords) {
-      _resizeAnchor = _locate(chunk * 3);
+    if (!_userBrowsing && _pageOfChunk(chunk) == pageIndex && chunk < _totalWords) {
+      _resizeAnchor = _locate(chunk);
       return;
     }
     final current = pages[pageIndex];
@@ -90,7 +185,10 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             }
           }
         }
-        if (first != null) chunk = first ~/ 3;
+        if (first != null) chunk = first;
+      }
+      if (chunk != _wordAt(_audioSeconds.value)) {
+        _setAudioPosition(_timeOfWord(chunk));
       }
       _userBrowsing = false;
       _captureAnchor();
@@ -113,6 +211,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     playing = false;
     listenOnly = false;
     _timer?.cancel();
+    if (_audioReady) unawaited(_audio.pause());
     _playerAnim.reverse();
   }
 
@@ -121,6 +220,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   void _finishAfterEnd() {
     _stopState();
     chunk = 0;
+    _setAudioPosition(0);
   }
 
   void _reindex() {
@@ -144,35 +244,65 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     return (0, 0);
   }
 
+  // Start, pause, or change playback speed. Word changes are driven only by
+  // the actual position of the recorded audio.
   void _schedule() {
     _timer?.cancel();
-    if (!playing) return;
-    final ms = (1150 / speed).round();
-    _timer = Timer.periodic(Duration(milliseconds: ms), (_) {
-      if (!mounted) return;
-      setState(() {
-        if ((chunk + 1) * 3 >= _totalWords) {
-          _finishAfterEnd();
-          return;
-        }
-        if (_userBrowsing && _pageOfChunk(chunk + 1) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
-          _userBrowsing = false;
-        }
-        chunk++;
-      });
+    _timer = null;
+    if (!_audioReady) {
+      if (playing) {
+        unawaited(_audioLoading.then((_) {
+          if (!mounted) return;
+          if (_audioReady) {
+            if (playing && audioActive && _timer == null) _schedule();
+          } else if (audioActive) {
+            setState(_stopState);
+          }
+        }));
+      }
+      return;
+    }
+
+    if (_appliedSpeed != speed) {
+      _appliedSpeed = speed;
+      unawaited(_audio.setSpeed(speed));
+    }
+    if (!playing || !audioActive) {
+      unawaited(_audio.pause());
+      return;
+    }
+    if (!_audio.playing) {
+      unawaited(_audio.play().catchError((Object e) {
+        debugPrint('Audio playback failed: $e');
+        if (mounted && audioActive) setState(_stopState);
+      }));
+    }
+    _timer = Timer.periodic(const Duration(milliseconds: 30), (_) {
+      if (!mounted || !playing || !audioActive || _seekingAudio) return;
+      final seconds = _audio.position.inMicroseconds / 1000000.0;
+      _audioSeconds.value = seconds.clamp(0.0, _audioDuration).toDouble();
+      final next = _wordAt(seconds);
+      if (next != chunk) {
+        setState(() {
+          if (_userBrowsing && _pageOfChunk(next) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
+            _userBrowsing = false;
+          }
+          chunk = next;
+        });
+      }
       _followPage();
     });
   }
 
   int? _pageOfChunk(int c) {
-    final g = c * 3;
+    final g = c;
     for (var pi = 0; pi < pages.length; pi++) {
       for (final f in pages[pi]) {
         final b = blocks[f.block];
         if (!b.isText) continue;
         final gs = _global(f.block, f.start);
         final ge = _global(f.block, f.end - 1);
-        if (g >= gs && g <= ge + 2) return pi;
+        if (g >= gs && g <= ge) return pi;
       }
     }
     return null;
@@ -180,6 +310,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   void _followPage() {
     if (!audioActive || editMode || _userBrowsing) return;
+    if (_curlKey.currentState?.isBusy ?? false) return;
     final p = _pageOfChunk(chunk);
     if (p != null && p != pageIndex) {
       if (p == pageIndex + 1) {
@@ -195,6 +326,9 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_audioSub?.cancel());
+    unawaited(_audio.dispose());
+    _audioSeconds.dispose();
     (_playerSlide as CurvedAnimation).dispose();
     _playerAnim.dispose();
     super.dispose();
@@ -213,32 +347,138 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   Set<int> _selectedBlocks() => _selectedWords().map((e) => e.$1).toSet();
 
+  void _colorSelection(int? pen) {
+    for (final (b, w) in _selectedWords()) {
+      blocks[b].styles[w].marker = pen == null ? null : EditToolbar.pens[pen].withValues(alpha: 0.95);
+    }
+    markerPen = null;
+  }
+
+  void _ensureEditSelection() {
+    if (selection != null || pages.isEmpty) return;
+    final current = pages[pageIndex.clamp(0, pages.length - 1)];
+    for (final bodyOnly in [true, false]) {
+      for (final f in current) {
+        final b = blocks[f.block];
+        if (!b.isText || f.end <= f.start) continue;
+        if (bodyOnly && (b.kind == BlockKind.chapter || b.kind == BlockKind.title)) continue;
+        final start = _global(f.block, f.start);
+        final end = _global(f.block, (f.start + 2).clamp(f.start, f.end - 1));
+        selection = (start, end);
+        _selectionAnchor = start;
+        return;
+      }
+    }
+  }
+
+  void _rememberEditPosition() {
+    if (selection != null) {
+      _editAnchor = _locate(selection!.$1);
+    }
+  }
+
+  void _onEditWordTap(int g) {
+    setState(() {
+      if (selection == null) {
+        selection = (g, g);
+        _selectionAnchor = g;
+      } else {
+        final anchor = _selectionAnchor ?? selection!.$1;
+        if (selection!.$1 == g && selection!.$2 == g) {
+          selection = null;
+          _selectionAnchor = null;
+        } else {
+          selection = (anchor < g ? anchor : g, anchor < g ? g : anchor);
+        }
+      }
+      if (markerPen != null && selection != null) _colorSelection(markerPen);
+    });
+  }
+
+  void _onEditSelect(int start, int end) {
+    setState(() {
+      // Preserve the original drag direction through the first endpoint.
+      _selectionAnchor ??= start;
+      selection = (start, end);
+    });
+  }
+
   void _onWordTap(int block, int word) {
     final g = _global(block, word);
-    if (editMode) {
-      setState(() {
-        if (selection == null) {
-          selection = (g, g);
-        } else {
-          final s = selection!;
-          if (g >= s.$1 && g <= s.$2 && s.$1 == s.$2) {
-            selection = null;
-          } else if (g < s.$1) {
-            selection = (g, s.$2);
-          } else {
-            selection = (s.$1, g);
-          }
-        }
-        if (markerPen != null && selection != null) {
-          for (final (b, w) in _selectedWords()) {
-            blocks[b].styles[w].marker = EditToolbar.pens[markerPen!].withValues(alpha: 0.75);
-          }
-        }
-      });
-      return;
+    if (!editMode) {
+      setState(() => _setAudioPosition(_timeOfWord(g)));
     }
-    // tap a word: start audio from its chunk
-    setState(() => chunk = g ~/ 3);
+  }
+
+  Future<void> _pickAudioNote() async {
+    _ensureEditSelection();
+    if (selection == null) return;
+    final end = _locate(selection!.$2);
+    final target = blocks[end.$1].styles[end.$2];
+    final ar = AppScope.of(context).isAr;
+    final p = ReadPalette.of(AppScope.of(context).readTheme);
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: p.chrome,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ar ? 'إضافة ملاحظة صوتية' : 'Add audio note',
+                  style: TextStyle(color: p.chromeText, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.rule)),
+                leading: Icon(Icons.audio_file_rounded, color: p.chromeText),
+                title: Text('alice_sample_note.mp3', textDirection: TextDirection.ltr, style: TextStyle(color: p.chromeText)),
+                subtitle: Text(ar ? 'ملف صوتي تجريبي · 5 ثوانٍ' : 'Sample audio file · 5 seconds', style: TextStyle(color: p.muted)),
+                onTap: () => Navigator.of(sheet).pop('alice_sample_note.mp3'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      target.audioNote = chosen;
+      _rememberEditPosition();
+    });
+    await _playNote(chosen);
+  }
+
+  Future<void> _playNote(String note) async {
+    try {
+      if (playing) {
+        setState(() => playing = false);
+        _schedule();
+      }
+      final player = _notePlayer ??= AudioPlayer();
+      _noteTimer?.cancel();
+      await player.stop();
+      await player.setAsset('assets/audio/alice_chapter1.mp3', initialPosition: const Duration(milliseconds: 3710));
+      if (!mounted) return;
+      unawaited(player.play());
+      _noteTimer = Timer(const Duration(seconds: 5), () {
+        unawaited(player.stop());
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppScope.of(context).isAr ? 'تشغيل الملاحظة الصوتية…' : 'Playing audio note…'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ));
+    } catch (e) {
+      debugPrint('Audio note failed: $e');
+    }
+  }
+
+  void _stopNote() {
+    _noteTimer?.cancel();
+    if (_notePlayer != null) unawaited(_notePlayer!.stop());
   }
 
   void _apply(FmtAction a) {
@@ -347,6 +587,13 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   // ---------- sheets ----------
+  Future<void> _replaceImage(Block block) async {
+    final chosen = await showReplaceImageSheet(context, block.imageIndex);
+    if (chosen != null && mounted) {
+      setState(() => block.imageIndex = chosen);
+    }
+  }
+
   void _displaySheet() {
     showModalBottomSheet(context: context, backgroundColor: Colors.transparent, builder: (_) => const _DisplaySheet());
   }
@@ -471,7 +718,8 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                   SizedBox(height: topPad),
                   _TopBar(
                     palette: palette,
-                    title: widget.book.title,
+                    // The preview displays the same Alice sample chapter for every book.
+                    title: 'Alice in Wonderland',
                     editMode: editMode,
                     s: s,
                     onBack: () {
@@ -555,6 +803,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                                             editMode: editMode,
                                             globalWord: _global,
                                             onWordTap: _onWordTap,
+                                            onReplaceImage: _replaceImage,
                                             blocks: blocks,
                                           );
                                           final widgets = [
@@ -610,7 +859,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                     ),
                   ),
                   AnimatedBuilder(
-                    animation: _playerSlide,
+                    animation: Listenable.merge([_playerSlide, _audioSeconds]),
                     builder: (context, _) {
                       final t = _playerSlide.value;
                       if (t == 0 && !(audioActive && (showChrome && !editMode))) {
@@ -636,26 +885,18 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       book: widget.book,
       playing: playing,
       speed: speed,
-      progress: _totalWords == 0 ? 0 : ((chunk * 3) / _totalWords).clamp(0.0, 1.0),
+      progress: (_audioSeconds.value / _audioDuration).clamp(0.0, 1.0),
+      audioDuration: _audioDuration,
       pageLabel: '${pageIndex + 1} / ${pages.length}',
       listenOnly: listenOnly,
       onPlay: () {
         setState(() => playing = !playing);
         _schedule();
       },
-      onBack: () => setState(() => chunk = (chunk - 3).clamp(0, 1 << 30)),
-      onForward: () => setState(() {
-        if ((chunk + 3) * 3 >= _totalWords) {
-          _finishAfterEnd();
-        } else {
-          chunk = chunk + 3;
-        }
-      }),
+      onBack: () => _seek(_audioSeconds.value - 10),
+      onForward: () => _seek(_audioSeconds.value + 10, skipEnd: true),
       onSpeed: _speedSheet,
-      onSeek: (v) {
-        setState(() => chunk = ((v * _totalWords) / 3).floor());
-        _followPage();
-      },
+      onSeek: (v) => _seek(v * _audioDuration),
       onListenOnly: () => setState(() => listenOnly = !listenOnly),
       onClose: _stopAudio,
       bottomPad: bottomPad,
@@ -766,11 +1007,15 @@ class _PageSheet extends StatelessWidget {
                     alignment: Alignment.topCenter,
                     minHeight: 0,
                     maxHeight: double.infinity,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [for (final f in fragments) FragmentView(fragment: f, ctx: ctx, number: _numberFor(f.block))],
-                    ),
+                    child: LiquidHighlightPage(
+                        activeWord: ctx.activeChunk,
+                        color: ctx.highlight,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [for (final f in fragments) FragmentView(fragment: f, ctx: ctx, number: _numberFor(f.block))],
+                        ),
+                      ),
                   ),
                 ),
               ),
@@ -930,6 +1175,7 @@ class _Player extends StatelessWidget {
     required this.playing,
     required this.speed,
     required this.progress,
+    required this.audioDuration,
     required this.pageLabel,
     required this.listenOnly,
     required this.onPlay,
@@ -948,6 +1194,7 @@ class _Player extends StatelessWidget {
   final bool playing;
   final double speed;
   final double progress;
+  final double audioDuration;
   final String pageLabel;
   final bool listenOnly;
   final VoidCallback onPlay;
@@ -969,7 +1216,7 @@ class _Player extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    const total = 9 * 60 + 40.0;
+    final total = audioDuration;
     final pos = total * progress;
     return Padding(
       padding: EdgeInsets.fromLTRB(10, 4, 10, 10 + bottomPad),
@@ -1083,7 +1330,7 @@ class _Player extends StatelessWidget {
                         ),
                         Flexible(
                           child: Text(
-                            book.hasAudio ? 'MP3 · ${book.title}' : 'Supertonic 3 · ${book.title}',
+                            'LibriVox · Alice in Wonderland',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
                           ),

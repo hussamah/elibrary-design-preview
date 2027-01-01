@@ -1,9 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../app_state.dart';
 import '../theme.dart';
+import 'inline_images.dart';
+import 'edit_selection.dart';
 import 'content.dart';
 import 'layout.dart';
+import 'liquid_highlight.dart';
 
 /// Context shared by all fragments for painting and interaction.
 class ReaderPaintContext {
@@ -17,6 +21,11 @@ class ReaderPaintContext {
     required this.globalWord,
     required this.onWordTap,
     required this.blocks,
+    this.onReplaceImage,
+    this.onEditWord,
+    this.onEditSelect,
+    this.onPlayNote,
+    this.onToggleTask,
   });
 
   final ReaderMetrics metrics;
@@ -28,6 +37,11 @@ class ReaderPaintContext {
   final int Function(int block, int word) globalWord;
   final void Function(int block, int word)? onWordTap;
   final List<Block> blocks;
+  final void Function(Block block)? onReplaceImage;
+  final void Function(int word)? onEditWord;
+  final void Function(int start, int end)? onEditSelect;
+  final void Function(String note)? onPlayNote;
+  final void Function(Block block)? onToggleTask;
 }
 
 class FragmentView extends StatefulWidget {
@@ -68,19 +82,10 @@ class _FragmentViewState extends State<FragmentView> {
     if (b.kind == BlockKind.image) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            height: m.imageHeight,
-            width: double.infinity,
-            color: p.isDark ? const Color(0xFFE8E2D6) : const Color(0xFFFBF8F1),
-            padding: const EdgeInsets.all(10),
-            child: Image.asset(
-              'assets/images/alice_tenniel.png',
-              fit: BoxFit.contain,
-              semanticLabel: 'Alice with the bottle labelled Drink Me, illustration by John Tenniel',
-            ),
-          ),
+        child: InlineLandscapeImage(
+          index: b.imageIndex,
+          height: m.imageHeight,
+          onReplace: () => ctx.onReplaceImage?.call(b),
         ),
       );
     }
@@ -92,22 +97,66 @@ class _FragmentViewState extends State<FragmentView> {
       );
     }
     if (b.kind == BlockKind.task) {
-      return _InsertCard(icon: Icons.check_circle_outline_rounded, label: b.audioLabel ?? 'Task', palette: p);
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Material(
+              color: p.isDark ? const Color(0xFF20252B) : p.text.withValues(alpha: .06),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  b.taskDone = !b.taskDone;
+                  ctx.onToggleTask?.call(b);
+                  setState(() {});
+                },
+                child: Row(
+                  children: [
+                    const SizedBox(width: 10),
+                    Icon(b.taskDone ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                        color: b.taskDone ? const Color(0xFF3DAA6D) : p.text),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        b.audioLabel ?? 'Task',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: T.bookFont,
+                          fontSize: 16,
+                          color: b.taskDone ? p.muted : p.text,
+                          decoration: b.taskDone ? TextDecoration.lineThrough : TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
     final spans = <InlineSpan>[];
+    final ranges = <int, (int, int)>{};
+    var offset = 0;
     final base = blockStyle(b, m, p);
     if (!f.continued && b.list != ListKind.none) {
-      spans.add(TextSpan(text: listMarker(b, widget.number), style: base));
+      final marker = listMarker(b, widget.number);
+      spans.add(TextSpan(text: marker, style: base));
+      offset += marker.length;
     }
     for (var w = f.start; w < f.end; w++) {
       final ws = b.styles[w];
       final g = ctx.globalWord(f.block, w);
-      final isActive = ctx.activeChunk != null && g ~/ 3 == ctx.activeChunk;
+      final isActive = ctx.activeChunk != null && g == ctx.activeChunk;
       final isSel = ctx.selection != null && g >= ctx.selection!.$1 && g <= ctx.selection!.$2;
       Color? bg = ws.marker;
-      if (isActive) bg = ctx.highlight;
-      if (isSel) bg = const Color(0xFF5AA9E6).withValues(alpha: p.isDark ? 0.55 : 0.40);
+      if (isSel && ws.marker == null) bg = const Color(0xFF5AA9E6).withValues(alpha: p.isDark ? 0.55 : 0.40);
       var style = blockStyle(b, m, p, ws: ws);
       if (bg != null) {
         // keep text readable on dark backgrounds
@@ -117,16 +166,61 @@ class _FragmentViewState extends State<FragmentView> {
           color: lum > 0.45 ? const Color(0xFF1E1A14) : style.color,
         );
       }
+      if (isSel && ws.marker != null) {
+        final decorations = <TextDecoration>[
+          TextDecoration.underline,
+          if (ws.strike) TextDecoration.lineThrough,
+        ];
+        style = style.copyWith(
+          decoration: TextDecoration.combine(decorations),
+          decorationColor: const Color(0xFF1769AA),
+          decorationThickness: 2,
+        );
+      }
       TapGestureRecognizer? rec;
-      if (ctx.onWordTap != null) {
+      if (ctx.onWordTap != null && !ctx.editMode) {
         rec = TapGestureRecognizer()..onTap = () => ctx.onWordTap!(f.block, w);
         _recognizers.add(rec);
       }
+      if (isActive && !isSel) {
+        style = style.copyWith(
+          color: ctx.highlight.computeLuminance() > 0.45 ? const Color(0xFF1E1A14) : style.color,
+        );
+      }
+      final wordText = b.words[w] + (w < b.words.length - 1 ? ' ' : '');
+      ranges[g] = (offset, offset + b.words[w].length);
+      offset += wordText.length;
       spans.add(TextSpan(
-        text: b.words[w] + (w < b.words.length - 1 && w < f.end - 1 ? ' ' : (w < b.words.length - 1 ? ' ' : '')),
+        text: wordText,
         style: style,
         recognizer: rec,
       ));
+      if (ws.audioNote != null) {
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Semantics(
+            button: true,
+            label: 'Play audio note',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => ctx.onPlayNote?.call(ws.audioNote!),
+              child: SizedBox(
+                width: 30,
+                height: 26,
+                child: Center(
+                  child: Container(
+                    width: 25,
+                    height: 24,
+                    decoration: const BoxDecoration(color: Color(0xFF286B9E), shape: BoxShape.circle),
+                    child: const Icon(Icons.volume_up_rounded, size: 16, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ));
+        offset += 1;
+      }
     }
 
     TextAlign align = b.align ??
@@ -157,9 +251,18 @@ class _FragmentViewState extends State<FragmentView> {
         // Match the plain text measurement used for pagination.
         child: DefaultTextStyle(
           style: base,
-          child: Text.rich(
-            TextSpan(children: spans),
-            textAlign: align,
+          child: HighlightTextProbe(
+            span: TextSpan(children: spans),
+            align: align,
+            ranges: ranges,
+            fontSize: m.fontFor(b.kind),
+            child: EditableTextTarget(
+              ranges: ranges,
+              child: Text.rich(
+                TextSpan(children: spans),
+                textAlign: align,
+              ),
+            ),
           ),
         ),
       ),
@@ -213,13 +316,24 @@ List<List<Fragment>> paginate(List<Block> blocks, ReaderMetrics m) {
     final spans = <InlineSpan>[];
     if (!continued && b.list != ListKind.none) spans.add(TextSpan(text: listMarker(b, 1), style: base));
     for (var w = s; w < e; w++) {
-      spans.add(TextSpan(text: b.words[w] + (w < e - 1 ? ' ' : ''), style: blockStyle(b, m, m.palette, ws: b.styles[w])));
+            spans.add(TextSpan(text: b.words[w] + (w < e - 1 ? ' ' : ''), style: blockStyle(b, m, m.palette, ws: b.styles[w])));
+      if (b.styles[w].audioNote != null) {
+        spans.add(const WidgetSpan(alignment: PlaceholderAlignment.middle, child: SizedBox(width: 30, height: 26)));
+      }
     }
     final tp = TextPainter(
       text: TextSpan(children: spans),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
-    )..layout(maxWidth: width - blockIndentPx(b));
+    );
+    final notes = [for (var w = s; w < e; w++) if (b.styles[w].audioNote != null) w].length;
+    if (notes > 0) {
+      tp.setPlaceholderDimensions(List.filled(notes, const PlaceholderDimensions(
+        size: Size(30, 26),
+        alignment: PlaceholderAlignment.middle,
+      )));
+    }
+    tp.layout(maxWidth: width - blockIndentPx(b));
     final topPad = continued
         ? 0.0
         : switch (b.kind) {

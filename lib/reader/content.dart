@@ -7,6 +7,7 @@ enum ListKind { none, bullet, numbered }
 class WordStyle {
   WordStyle({this.bold = false, this.italic = false, this.underline = false, this.strike = false, this.marker});
   bool bold;
+  String? audioNote;
   bool italic;
   bool underline;
   bool strike;
@@ -34,6 +35,8 @@ class Block {
   ListKind list;
   int indent;
   String? audioLabel;
+  int imageIndex = 0;
+  bool taskDone = false;
   late List<String> words;
   late List<WordStyle> styles;
 

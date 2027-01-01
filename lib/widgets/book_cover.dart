@@ -13,12 +13,14 @@ class BookCover extends StatelessWidget {
     required this.width,
     required this.height,
     this.progressBar = true,
+    this.shadows = true,
   });
 
   final Book book;
   final double width;
   final double height;
   final bool progressBar;
+  final bool shadows;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class BookCover extends StatelessWidget {
           topLeft: Radius.circular(1.5),
           bottomLeft: Radius.circular(1.5),
         ),
-        boxShadow: [
+        boxShadow: !shadows ? null : [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.55),
             blurRadius: 10,

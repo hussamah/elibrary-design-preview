@@ -24,7 +24,7 @@ class ReaderMetrics {
         _ => fontSize,
       };
 
-  double get imageHeight => (textWidth * 0.72).clamp(140.0, 300.0);
+  double get imageHeight => textWidth * 9 / 16;
 }
 
 /// A slice of a block placed on a page.

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// Page turning with a realistic page-curl that follows the finger.
@@ -36,33 +37,61 @@ enum _Dir { none, next, prev }
 
 class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderStateMixin {
   late final AnimationController _anim =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
 
   _Dir _dir = _Dir.none;
   bool _cornerBottom = true;
   Offset _touch = Offset.zero;
   Offset _start = Offset.zero;
+  Offset _startGlobal = Offset.zero;
   Size _size = Size.zero;
+  int? _pointer;
+  int _turnIndex = 0;
   bool _dragging = false;
-  Animation<Offset>? _tween;
+  bool _settling = false;
+  VelocityTracker? _velocity;
+  Offset _from = Offset.zero;
+  Offset _to = Offset.zero;
+  double _arc = 0;
   VoidCallback? _afterAnim;
 
-  static const _follow = 1.7;
+  static const _threshold = 14.0;
+  static const _edge = 0.28;
 
   @override
   void initState() {
     super.initState();
     _anim.addListener(() {
-      if (_tween != null) setState(() => _touch = _tween!.value);
+      if (!_settling) return;
+      final t = Curves.easeOutCubic.transform(_anim.value);
+      final p = Offset.lerp(_from, _to, t)!;
+      setState(() => _touch = p + Offset(0, math.sin(math.pi * t) * _arc));
     });
     _anim.addStatusListener((s) {
-      if (s == AnimationStatus.completed) {
+      if (s == AnimationStatus.completed && _settling) {
         final cb = _afterAnim;
         _afterAnim = null;
-        _tween = null;
         cb?.call();
+        _settling = false;
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant PageCurlView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && oldWidget.enabled) {
+      _pointer = null;
+      if (_dragging) {
+        _dragging = false;
+        _dir = _Dir.none;
+      }
+    }
+    if (widget.index != oldWidget.index && !_settling && _dragging) {
+      _pointer = null;
+      _dragging = false;
+      _dir = _Dir.none;
+    }
   }
 
   @override
@@ -71,91 +100,126 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
     super.dispose();
   }
 
-  bool get _busy => _anim.isAnimating;
+  bool get isBusy => _busy || _dragging;
+  bool get _busy => _settling || _anim.isAnimating;
 
   Offset _corner(_Dir d, bool bottom, Size s) => Offset(d == _Dir.next ? s.width : 0, bottom ? s.height : 0);
 
-  /// Fully turned position of the corner (fold line reaches the far edge).
+  /// The dragged corner travels beyond the far edge so the whole page leaves;
+  /// the painted curl itself is clipped to the page.
   Offset _done(_Dir d, bool bottom, Size s) =>
       Offset(d == _Dir.next ? -s.width : 2 * s.width, bottom ? s.height : 0);
 
-  Offset _constrain(Offset p, _Dir d, Size s) {
-    var x = p.dx;
-    if (d == _Dir.next) x = x.clamp(-s.width, s.width);
-    if (d == _Dir.prev) x = x.clamp(0.0, 2 * s.width);
-    return Offset(x, p.dy.clamp(-s.height * 0.25, s.height * 1.25));
-  }
-
-  void _onStart(DragStartDetails e) {
-    if (!widget.enabled || _busy) return;
-    _start = e.localPosition;
-  }
-
-  void _onUpdate(DragUpdateDetails e) {
-    if (!widget.enabled || _busy) return;
+  void _down(PointerDownEvent e) {
+    if (!widget.enabled || _busy || _pointer != null) return;
     final p = e.localPosition;
+    if (_size.isEmpty) return;
+    if (p.dx > _size.width * _edge && p.dx < _size.width * (1 - _edge)) return;
+    _pointer = e.pointer;
+    _start = p;
+    _startGlobal = e.position;
+    _velocity = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer != _pointer || _busy) return;
+    _velocity?.addPosition(e.timeStamp, e.position);
+    final delta = e.position - _startGlobal;
+
     if (!_dragging) {
-      final dx = p.dx - _start.dx;
-      if (dx.abs() < 6) return;
-      final dir = dx < 0 ? _Dir.next : _Dir.prev;
-      if (dir == _Dir.next && widget.index >= widget.pages.length - 1) return;
-      if (dir == _Dir.prev && widget.index <= 0) return;
+      if (delta.distance < _threshold) return;
+      if (delta.dx.abs() < _threshold || delta.dx.abs() <= delta.dy.abs() * 1.3) {
+        _pointer = null;
+        return;
+      }
+      final fromRight = _start.dx >= _size.width * (1 - _edge);
+      final fromLeft = _start.dx <= _size.width * _edge;
+      _Dir dir = _Dir.none;
+      if (fromRight && delta.dx < 0 && widget.index < widget.pages.length - 1) dir = _Dir.next;
+      if (fromLeft && delta.dx > 0 && widget.index > 0) dir = _Dir.prev;
+      if (dir == _Dir.none) {
+        _pointer = null;
+        return;
+      }
       _dir = dir;
-      _cornerBottom = _start.dy > _size.height / 2;
+      _turnIndex = widget.index;
+      _cornerBottom = _start.dy >= _size.height / 2;
       _dragging = true;
     }
+
     final c = _corner(_dir, _cornerBottom, _size);
-    final delta = p - _start;
-    // The corner follows the finger; vertical movement tilts the fold.
-    final px = c.dx + delta.dx * _follow;
-    final py = c.dy + delta.dy * 1.2;
-    setState(() => _touch = _constrain(Offset(px, py), _dir, _size));
+    // The folded corner follows the finger one-to-one, within the page.
+    var x = c.dx + delta.dx;
+    var y = c.dy + delta.dy;
+    x = x.clamp(0.0, _size.width);
+    y = y.clamp(0.0, _size.height);
+    setState(() => _touch = Offset(x, y));
   }
 
-  void _onEnd(DragEndDetails e) {
+  void _up(PointerUpEvent e) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
     if (!_dragging) return;
     _dragging = false;
-    final vx = e.velocity.pixelsPerSecond.dx;
-    final c = _corner(_dir, _cornerBottom, _size);
-    final progress = (_touch.dx - c.dx).abs() / (2 * _size.width);
-    final flingForward = _dir == _Dir.next ? vx < -500 : vx > 500;
-    final flingBack = _dir == _Dir.next ? vx > 500 : vx < -500;
-    final complete = flingForward || (!flingBack && progress > 0.3);
+    final elapsed = _velocity;
+    var v = elapsed?.getVelocity().pixelsPerSecond ?? Offset.zero;
+    final delta = e.position - _startGlobal;
+    final sign = _dir == _Dir.next ? -1.0 : 1.0;
+    final distance = delta.dx * sign;
+    final speed = v.dx * sign;
+    final mostlyHorizontal = v.dx.abs() > v.dy.abs();
+    final fling = speed > 650 && mostlyHorizontal;
+    final reverseFling = speed < -650 && mostlyHorizontal;
+    final complete = !reverseFling && (distance > _size.width * 0.35 || fling);
     _settle(complete);
   }
 
-  void _settle(bool complete) {
-    final s = _size;
+  void _cancel(PointerCancelEvent e) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    if (_dragging) {
+      _dragging = false;
+      _settle(false);
+    }
+  }
+
+  void _settle(bool complete, {double arc = 0}) {
+    if (_busy || _dir == _Dir.none) return;
     final dir = _dir;
-    final target = complete ? _done(dir, _cornerBottom, s) : _corner(dir, _cornerBottom, s);
-    _tween = Tween<Offset>(begin: _touch, end: target)
-        .animate(CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic));
+    final target = complete
+        ? _done(dir, _cornerBottom, _size)
+        : _corner(dir, _cornerBottom, _size);
+    _from = _touch;
+    _to = target;
+    _arc = arc;
+    _settling = true;
+    final fromIndex = _turnIndex;
     _afterAnim = () {
       setState(() => _dir = _Dir.none);
-      if (complete) {
-        widget.onIndexChanged(dir == _Dir.next ? widget.index + 1 : widget.index - 1);
+      if (complete && widget.index == fromIndex) {
+        final next = dir == _Dir.next ? fromIndex + 1 : fromIndex - 1;
+        if (next >= 0 && next < widget.pages.length) widget.onIndexChanged(next);
       }
     };
-    final dist = (target - _touch).distance / (2 * s.width);
-    _anim.duration = Duration(milliseconds: (240 + 420 * dist.clamp(0.0, 1.0)).round());
+    _anim.duration = const Duration(milliseconds: 620);
     _anim.forward(from: 0);
   }
 
   /// Programmatic turn (edge taps, auto advance).
   void turn(bool next) {
-    if (_busy || _dragging || _size == Size.zero) return;
+    if (!widget.enabled || _busy || _dragging || _size == Size.zero) return;
     if (next && widget.index >= widget.pages.length - 1) return;
     if (!next && widget.index <= 0) return;
-    final s = _size;
+    _pointer = null;
     _dir = next ? _Dir.next : _Dir.prev;
+    _turnIndex = widget.index;
     _cornerBottom = true;
-    final c = _corner(_dir, true, s);
-    setState(() => _touch = c + Offset(next ? -3 : 3, -3));
-    _settle(true);
+    _touch = _corner(_dir, true, _size);
+    _settle(true, arc: -_size.height * 0.14);
   }
 
   void _onTapUp(TapUpDetails e) {
-    if (_busy) return;
+    if (_busy || _dragging) return;
     final x = e.localPosition.dx;
     final w = _size.width;
     if (!widget.enabled) {
@@ -201,11 +265,14 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
 
   Widget _overlay() => Positioned.fill(
         child: IgnorePointer(
-          child: CustomPaint(
-            painter: _CurlOverlayPainter(
-              touch: _touch,
-              corner: _corner(_dir, _cornerBottom, _size),
-              backColor: widget.backColor,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(widget.radius),
+            child: CustomPaint(
+              painter: _CurlOverlayPainter(
+                touch: _touch,
+                corner: _corner(_dir, _cornerBottom, _size),
+                backColor: widget.backColor,
+              ),
             ),
           ),
         ),
@@ -234,19 +301,17 @@ class PageCurlViewState extends State<PageCurlView> with SingleTickerProviderSta
         }
       }
 
-      return GestureDetector(
+      return Listener(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: _onStart,
-        onHorizontalDragUpdate: _onUpdate,
-        onHorizontalDragEnd: _onEnd,
-        onHorizontalDragCancel: () {
-          if (_dragging) {
-            _dragging = false;
-            _settle(false);
-          }
-        },
-        onTapUp: _onTapUp,
-        child: Stack(clipBehavior: Clip.none, children: children),
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _up,
+        onPointerCancel: _cancel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: _onTapUp,
+          child: Stack(clipBehavior: Clip.none, children: children),
+        ),
       );
     });
   }

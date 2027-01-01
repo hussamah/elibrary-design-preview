@@ -15,7 +15,7 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _tab = 1;
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -29,11 +29,10 @@ class _ShellState extends State<Shell> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: switch (_tab) {
-                1 => const LibraryScreen(key: ValueKey('lib')),
-                0 => _HomeTab(key: const ValueKey('home'), onOpenLibrary: () => setState(() => _tab = 1)),
-                4 => const _MoreTab(key: ValueKey('more')),
-                3 => _SimpleTab(key: const ValueKey('stats'), title: s.stats, icon: Icons.insights_rounded),
-                _ => _SimpleTab(key: const ValueKey('add'), title: s.add, icon: Icons.add_circle_outline_rounded),
+                0 => const LibraryScreen(key: ValueKey('lib')),
+                1 => _SimpleTab(key: const ValueKey('add'), title: s.add, icon: Icons.add_circle_outline_rounded),
+                2 => _SimpleTab(key: const ValueKey('stats'), title: s.stats, icon: Icons.insights_rounded),
+                _ => const _MoreTab(key: ValueKey('more')),
               },
             ),
           ),
@@ -44,7 +43,7 @@ class _ShellState extends State<Shell> {
             child: Center(
               child: _TopNav(
                 index: _tab,
-                labels: [s.home, s.library, s.add, s.stats, s.more],
+                labels: [s.library, s.add, s.stats, s.more],
                 onChanged: (i) => setState(() => _tab = i),
               ),
             ),
@@ -93,7 +92,7 @@ class _TopNav extends StatelessWidget {
                         curve: Curves.easeOutCubic,
                         height: 40,
                         constraints: const BoxConstraints(minWidth: 52),
-                        padding: EdgeInsets.symmetric(horizontal: w < 380 ? 9 : 14),
+                        padding: EdgeInsets.symmetric(horizontal: w < 380 ? 14 : 20),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
@@ -118,81 +117,6 @@ class _TopNav extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({super.key, required this.onOpenLibrary});
-  final VoidCallback onOpenLibrary;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final s = S.of(state);
-    final reading = state.books.where((b) => b.status == BookStatus.reading).toList();
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.3, colors: [Color(0xFF122033), T.navy, T.navyDeep]),
-      ),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 84, 20, 40),
-        children: [
-          Text(s.homeGreeting, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: T.textOnNavy)),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(colors: [Color(0xFF1B3A5A), Color(0xFF12263B)]),
-              border: Border.all(color: T.navyLine),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.dailyGoal, style: const TextStyle(color: T.mutedOnNavy, fontSize: 13)),
-                const SizedBox(height: 6),
-                Text('18 / 30 ${s.minutes}', style: const TextStyle(color: T.textOnNavy, fontSize: 24, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: 0.6,
-                    minHeight: 8,
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    color: T.amber,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-          Text(s.continueReading, style: const TextStyle(color: T.textOnNavy, fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          for (final b in reading)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: T.navyCard,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: T.navyLine),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_stories_rounded, color: T.sky),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(b.title,
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(color: T.textOnNavy, fontFamily: T.bookFont, fontSize: 16)),
-                  ),
-                  Text('${(b.progress * 100).round()}%', style: const TextStyle(color: T.mutedOnNavy)),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }
