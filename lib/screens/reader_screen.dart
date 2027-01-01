@@ -30,6 +30,8 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   static final Map<String, List<Block>> _savedEdits = {};
   late final List<Block> blocks = _savedEdits.putIfAbsent(widget.book.id, sampleChapter);
   int? _selectionAnchor;
+  bool _autoSelection = false;
+  bool _selectionExtended = false;
   (int, int)? _editAnchor;
   AudioPlayer? _notePlayer;
   Timer? _noteTimer;
@@ -325,6 +327,8 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _stopNote();
+    if (_notePlayer != null) unawaited(_notePlayer!.dispose());
     _timer?.cancel();
     unawaited(_audioSub?.cancel());
     unawaited(_audio.dispose());
@@ -351,7 +355,6 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
     for (final (b, w) in _selectedWords()) {
       blocks[b].styles[w].marker = pen == null ? null : EditToolbar.pens[pen].withValues(alpha: 0.95);
     }
-    markerPen = null;
   }
 
   void _ensureEditSelection() {
@@ -366,9 +369,21 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
         final end = _global(f.block, (f.start + 2).clamp(f.start, f.end - 1));
         selection = (start, end);
         _selectionAnchor = start;
+        _autoSelection = true;
+        _selectionExtended = false;
         return;
       }
     }
+  }
+
+  void _editPage(int delta) {
+    setState(() {
+      pageIndex = (pageIndex + delta).clamp(0, pages.length - 1);
+      _editAnchor = null;
+      _resizeAnchor = null;
+      selection = null;
+      markerPen = null;
+    });
   }
 
   void _rememberEditPosition() {
@@ -379,27 +394,34 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
 
   void _onEditWordTap(int g) {
     setState(() {
-      if (selection == null) {
+      if (selection == null || _autoSelection) {
         selection = (g, g);
         _selectionAnchor = g;
+      } else if (selection!.$1 == g && selection!.$2 == g) {
+        selection = null;
+        _selectionAnchor = null;
+      } else if (_selectionExtended) {
+        selection = (g, g);
+        _selectionAnchor = g;
+        _selectionExtended = false;
+        markerPen = null;
       } else {
         final anchor = _selectionAnchor ?? selection!.$1;
-        if (selection!.$1 == g && selection!.$2 == g) {
-          selection = null;
-          _selectionAnchor = null;
-        } else {
-          selection = (anchor < g ? anchor : g, anchor < g ? g : anchor);
-        }
+        selection = (anchor < g ? anchor : g, anchor < g ? g : anchor);
+        _selectionExtended = true;
       }
+      _autoSelection = false;
       if (markerPen != null && selection != null) _colorSelection(markerPen);
     });
   }
 
   void _onEditSelect(int start, int end) {
     setState(() {
-      // Preserve the original drag direction through the first endpoint.
-      _selectionAnchor ??= start;
       selection = (start, end);
+      _selectionAnchor = start;
+      _selectionExtended = true;
+      _autoSelection = false;
+      if (markerPen != null) _colorSelection(markerPen);
     });
   }
 
@@ -482,7 +504,12 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
   }
 
   void _apply(FmtAction a) {
-    final s = S.of(AppScope.of(context));
+    if (a == FmtAction.addAudio) {
+      unawaited(_pickAudioNote());
+      return;
+    }
+    _ensureEditSelection();
+    _rememberEditPosition();
     final words = _selectedWords();
     final bl = _selectedBlocks();
     void toggle(bool Function(WordStyle) get, void Function(WordStyle, bool) set) {
@@ -557,31 +584,21 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             blocks[b].indent = (blocks[b].indent - 1).clamp(0, 4);
           }
         case FmtAction.addAudio:
+          break;
         case FmtAction.addPicture:
         case FmtAction.addTask:
-          final at = bl.isEmpty ? null : bl.first;
-          final insert = Block(
-            kind: a == FmtAction.addAudio
-                ? BlockKind.audio
-                : a == FmtAction.addPicture
-                ? BlockKind.image
-                : BlockKind.task,
-            audioLabel: a == FmtAction.addAudio
-                ? 'chapter1_clip.mp3 · 00:42'
-                : a == FmtAction.addTask
-                ? 'Task: summarize this paragraph'
-                : null,
+          final at = bl.isEmpty ? null : bl.last;
+          final image = a == FmtAction.addPicture;
+          final inserted = Block(
+            kind: image ? BlockKind.image : BlockKind.task,
+            audioLabel: image ? null : 'Task: summarize this paragraph',
           );
-          blocks.insert(at == null ? blocks.length : at + 1, insert);
+          final position = at == null ? blocks.length : at + 1;
+          blocks.insert(position, inserted);
+          _editAnchor = (position, 0);
           _reindex();
           selection = null;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(a == FmtAction.addPicture ? s.addPicture : (a == FmtAction.addAudio ? s.addAudio : s.addTask)),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(milliseconds: 900),
-            ),
-          );
+          markerPen = null;
       }
     });
   }
@@ -708,7 +725,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
             final wide = box.maxWidth >= 760;
             final topPad = MediaQuery.paddingOf(context).top;
             final bottomPad = MediaQuery.paddingOf(context).bottom;
-            final sideToolbar = editMode && wide;
+            const sideToolbar = false;
 
             return AnimatedContainer(
               duration: const Duration(milliseconds: 300),
@@ -736,10 +753,28 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                     onDisplay: _displaySheet,
                     audioPlaying: audioActive && playing,
                     audioActive: audioActive,
-                    onAudio: () => audioActive ? _stopAudio() : _startAudio(),
+                    onAudio: () {
+                      if (!audioActive) {
+                        _startAudio();
+                      } else {
+                        setState(() {
+                          playing = !playing;
+                          if (!showChrome) {
+                            _captureAnchor();
+                            showChrome = true;
+                            _playerAnim.forward();
+                          }
+                        });
+                        _schedule();
+                      }
+                    },
                     onEdit: () => setState(() {
+                      _captureAnchor();
                       editMode = !editMode;
+                      _editAnchor = null;
                       selection = null;
+                      markerPen = null;
+                      showChrome = true;
                       if (editMode && audioActive) _stopState();
                       _schedule();
                     }),
@@ -750,22 +785,6 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                         Expanded(
                           child: Column(
                             children: [
-                              if (editMode && !sideToolbar)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-                                  child: SizedBox(
-                                    height: (MediaQuery.sizeOf(context).height * 0.30).clamp(170.0, 250.0),
-                                    child: _toolbar(s, Axis.horizontal),
-                                  ),
-                                ),
-                              if (editMode)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    selection == null ? s.selectHint : '',
-                                    style: TextStyle(color: palette.muted, fontSize: 12.5),
-                                  ),
-                                ),
                               Expanded(
                                 child: Padding(
                                   padding: EdgeInsets.fromLTRB(wide ? 40 : 12, 6, wide ? 40 : 12, 6),
@@ -777,7 +796,7 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                                           final size = Size(pb.maxWidth, pb.maxHeight);
                                           final metrics = ReaderMetrics(pageSize: size, fontSize: state.fontSize, palette: palette);
                                           pages = paginate(blocks, metrics);
-                                          final anchor = _resizeAnchor;
+                                          final anchor = editMode && _editAnchor != null ? _editAnchor : _resizeAnchor;
                                           if (anchor != null) {
                                             for (var pi = 0; pi < pages.length; pi++) {
                                               final hit = pages[pi].any(
@@ -804,6 +823,10 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                                             globalWord: _global,
                                             onWordTap: _onWordTap,
                                             onReplaceImage: _replaceImage,
+                                            onEditWord: _onEditWordTap,
+                                            onEditSelect: _onEditSelect,
+                                            onPlayNote: (note) => unawaited(_playNote(note)),
+                                            onToggleTask: (_) => setState(() {}),
                                             blocks: blocks,
                                           );
                                           final widgets = [
@@ -858,12 +881,17 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
                       ],
                     ),
                   ),
+                  if (editMode)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: bottomPad),
+                      child: _toolbar(s, Axis.horizontal),
+                    ),
                   AnimatedBuilder(
                     animation: Listenable.merge([_playerSlide, _audioSeconds]),
                     builder: (context, _) {
                       final t = _playerSlide.value;
                       if (t == 0 && !(audioActive && (showChrome && !editMode))) {
-                        return SizedBox(width: double.infinity, height: bottomPad + (editMode ? 8 : 0));
+                        return SizedBox(width: double.infinity, height: editMode ? 0 : bottomPad);
                       }
                       return _bottomPlayer(palette, s, bottomPad, t);
                     },
@@ -938,14 +966,15 @@ class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderSt
       onAction: _apply,
       onMarker: (i) {
         setState(() {
+          _ensureEditSelection();
+          _colorSelection(i);
           markerPen = i;
-          if (selection != null) {
-            for (final (b, w) in _selectedWords()) {
-              blocks[b].styles[w].marker = i == null ? null : EditToolbar.pens[i].withValues(alpha: 0.75);
-            }
-          }
         });
       },
+      hasSelection: selection != null,
+      pageLabel: '${pageIndex + 1} / ${pages.length}',
+      onPrevious: pageIndex > 0 ? () => _editPage(-1) : null,
+      onNext: pageIndex < pages.length - 1 ? () => _editPage(1) : null,
       markerIndex: markerPen,
       activeKind: kind,
       bold: selStyle?.bold ?? false,
@@ -992,7 +1021,11 @@ class _PageSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return EditSelectionArea(
+      enabled: ctx.editMode && ctx.onEditWord != null,
+      onWordTap: (g) => ctx.onEditWord?.call(g),
+      onSelect: (a, b) => ctx.onEditSelect?.call(a, b),
+      child: Container(
       color: palette.page,
       child: Stack(
         children: [
@@ -1045,7 +1078,7 @@ class _PageSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

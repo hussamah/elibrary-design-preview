@@ -13,7 +13,7 @@ class WordStyle {
   bool strike;
   Color? marker;
 
-  WordStyle copy() => WordStyle(bold: bold, italic: italic, underline: underline, strike: strike, marker: marker);
+  WordStyle copy() => WordStyle(bold: bold, italic: italic, underline: underline, strike: strike, marker: marker)..audioNote = audioNote;
 }
 
 class Block {
