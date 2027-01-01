@@ -517,36 +517,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                   },
                 ),
               ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height:
-                    168 +
-                    math.max(
-                      MediaQuery.paddingOf(context).top,
-                      MediaQuery.viewPaddingOf(context).top,
-                    ),
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _scrollShade,
-                  builder: (context, shade, _) => IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            T.navy.withValues(alpha: .96 * shade),
-                            T.navy.withValues(alpha: .86 * shade),
-                            T.navy.withValues(alpha: 0),
-                          ],
-                          stops: const [0, .5, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
               const Positioned.fill(child: LibraryLampGlow(foreground: true)),
               Positioned(
                 right: 18,
