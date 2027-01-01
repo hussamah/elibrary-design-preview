@@ -1,5 +1,9 @@
 import 'dart:ui' as ui;
 
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -8,8 +12,8 @@ import '../strings.dart';
 import '../theme.dart';
 import '../widgets/add_pdf_sheet.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/book_open_route.dart';
 import '../widgets/shelf.dart';
-import 'reader_screen.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -52,31 +56,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   void _open(Book b) {
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 420),
-        reverseTransitionDuration: const Duration(milliseconds: 320),
-        pageBuilder: (_, a, _) => ReaderScreen(book: b),
-        transitionsBuilder: (_, a, _, child) {
-          final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-          return FadeTransition(
-            opacity: c,
-            child: SlideTransition(
-              position: Tween(
-                begin: const Offset(0, 0.04),
-                end: Offset.zero,
-              ).animate(c),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    Navigator.of(context).push(BookOpenRoute(context: context, book: b));
   }
 
-  void _bookMenu(Book b) => _showBookSheet(b);
-
-  void _changeCover(Book b) => _showBookSheet(b, changeCover: true);
+  void _bookMenu(Book b) {
+    HapticFeedback.lightImpact();
+    _showBookSheet(b);
+  }
 
   void _showBookSheet(Book b, {bool changeCover = false}) {
     showModalBottomSheet(
@@ -160,17 +147,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
           children: [
             // Background: navy with a soft vignette and faint wall texture.
             const Positioned.fill(child: _NavyWall()),
-            Positioned.fill(
+            Positioned(
+              top:
+                  math.max(
+                    MediaQuery.paddingOf(context).top,
+                    MediaQuery.viewPaddingOf(context).top,
+                  ) +
+                  72,
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 900),
                   child: CustomScrollView(
                     slivers: [
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: MediaQuery.paddingOf(context).top + 76,
-                        ),
-                      ),
+                      SliverToBoxAdapter(child: const SizedBox(height: 6)),
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -293,8 +285,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               bookWidth: bookW,
                               bookHeight: bookH,
                               seed: i,
-                              onTap: _bookMenu,
-                              onLongPress: _changeCover,
+                              onTap: _open,
+                              onLongPress: _bookMenu,
                             ),
                           );
                         },

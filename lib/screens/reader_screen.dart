@@ -17,6 +17,7 @@ import '../reader/liquid_highlight.dart';
 import '../reader/inline_images.dart';
 import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
+import '../reader/player_scroll.dart';
 import '../reader/page_navigation.dart';
 
 class ReaderScreen extends StatefulWidget {
@@ -49,7 +50,10 @@ class _ReaderScreenState extends State<ReaderScreen>
   int? _returnPage;
   int _jumpGeneration = 0;
   bool _playerExpanded = false;
-  bool _jumpBrowsing = false;
+  Timer? _playerCollapseTimer;
+  double _miniPlayerHeight = 58;
+  double _fullPlayerHeight = 164;
+  double _returnChipHeight = 48;
   int _layoutRevision = 0;
   (Size, double, int)? _layoutKey;
   List<List<Fragment>>? _layoutPages;
@@ -70,6 +74,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   late final Future<void> _audioLoading;
   StreamSubscription<PlayerState>? _audioSub;
   List<double> _wordStarts = [];
+  List<double> _wordEnds = [];
   double _audioDuration = 1;
   bool _audioReady = false;
   bool _seekingAudio = false;
@@ -84,7 +89,9 @@ class _ReaderScreenState extends State<ReaderScreen>
   // After the user turns a page by hand, don't yank them back until the
   // audio itself moves on to another page.
   bool _userBrowsing = false;
-  int? _chunkAtBrowse;
+  DateTime? _manualNavigationAt;
+  Timer? _manualNavigationTimer;
+  static const _manualGrace = Duration(seconds: 5);
 
   // global word offsets
   late List<int> _offsets;
@@ -126,6 +133,10 @@ class _ReaderScreenState extends State<ReaderScreen>
       _wordStarts = [
         for (final w in words)
           ((w as Map<String, dynamic>)['start'] as num).toDouble(),
+      ];
+      _wordEnds = [
+        for (final w in words)
+          ((w as Map<String, dynamic>)['end'] as num).toDouble(),
       ];
       _audioDuration = (data['duration'] as num).toDouble();
       if (!mounted) return;
@@ -187,7 +198,6 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   void _seek(double seconds, {bool skipEnd = false}) {
-    _jumpBrowsing = false;
     if (skipEnd && seconds >= _audioDuration) {
       setState(_finishAfterEnd);
       return;
@@ -252,7 +262,6 @@ class _ReaderScreenState extends State<ReaderScreen>
       }
       _userBrowsing = false;
       _captureAnchor();
-      _jumpBrowsing = false;
       audioActive = true;
       playing = true;
       _playerExpanded = false;
@@ -266,8 +275,29 @@ class _ReaderScreenState extends State<ReaderScreen>
     _schedule();
   }
 
+  void _setPlayerExpanded(bool expanded) {
+    setState(() => _playerExpanded = expanded);
+    _restartPlayerCollapseTimer();
+  }
+
+  void _restartPlayerCollapseTimer() {
+    _playerCollapseTimer?.cancel();
+    if (!_playerExpanded || !audioActive) return;
+    _playerCollapseTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted || !_playerExpanded || !audioActive) return;
+      if (_chromePointers.isNotEmpty ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        _restartPlayerCollapseTimer();
+        return;
+      }
+      setState(() => _playerExpanded = false);
+    });
+  }
+
   // Call inside setState.
   void _stopState() {
+    _manualNavigationTimer?.cancel();
+    _playerCollapseTimer?.cancel();
     _playerExpanded = false;
     if (!editMode) _captureAnchor();
     audioActive = false;
@@ -352,14 +382,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       _audioSeconds.value = seconds.clamp(0.0, _audioDuration).toDouble();
       final next = _wordAt(seconds);
       if (next != chunk) {
-        setState(() {
-          if (_userBrowsing &&
-              !_jumpBrowsing &&
-              _pageOfChunk(next) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
-            _userBrowsing = false;
-          }
-          chunk = next;
-        });
+        setState(() => chunk = next);
       }
       _followPage();
     });
@@ -379,17 +402,54 @@ class _ReaderScreenState extends State<ReaderScreen>
     return null;
   }
 
-  void _followPage() {
-    if (!audioActive || editMode || _userBrowsing) return;
-    if (_curlKey.currentState?.isBusy ?? false) return;
+  void _markManualNavigation() {
+    _manualNavigationTimer?.cancel();
+    _userBrowsing = true;
+    _manualNavigationAt = DateTime.now();
+    if (!audioActive) return;
+    if (_pageOfChunk(chunk) == pageIndex) {
+      _userBrowsing = false;
+      _manualNavigationAt = null;
+      return;
+    }
+    _manualNavigationTimer = Timer(_manualGrace, () {
+      if (!mounted) return;
+      setState(() {
+        _userBrowsing = false;
+        _manualNavigationAt = null;
+        if (audioActive) _returnPage = null;
+      });
+      _followPage();
+    });
+  }
+
+  bool get _showAudioReturn {
+    if (!audioActive || editMode || !_userBrowsing) return false;
     final p = _pageOfChunk(chunk);
+    return p != null && p != pageIndex;
+  }
+
+  void _followPage() {
+    if (!audioActive || editMode) return;
+    final p = _pageOfChunk(chunk);
+    if (_userBrowsing) {
+      final at = _manualNavigationAt;
+      if (p != pageIndex &&
+          at != null &&
+          DateTime.now().difference(at) < _manualGrace) {
+        return;
+      }
+      _manualNavigationTimer?.cancel();
+      _userBrowsing = false;
+      _manualNavigationAt = null;
+    }
+    final curl = _curlKey.currentState;
+    if (curl?.isBusy ?? false) return;
     if (p != null && p != pageIndex) {
-      if (p == pageIndex + 1) {
-        _curlKey.currentState?.turn(true);
-      } else if (p == pageIndex - 1) {
-        _curlKey.currentState?.turn(false);
-      } else {
+      if (curl == null) {
         setState(() => pageIndex = p);
+      } else {
+        curl.turn(p > pageIndex, automatic: true, destination: p);
       }
     }
   }
@@ -397,6 +457,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   @override
   void dispose() {
     _chromeTimer?.cancel();
+    _manualNavigationTimer?.cancel();
+    _playerCollapseTimer?.cancel();
     _returnTimer?.cancel();
     _scrubPreview.dispose();
     _stopNote();
@@ -714,6 +776,11 @@ class _ReaderScreenState extends State<ReaderScreen>
     });
   }
 
+  void _measured(double oldValue, double value, void Function(double) save) {
+    if (!mounted || (oldValue - value).abs() < .5) return;
+    setState(() => save(value));
+  }
+
   // ---------- immersive chrome and quick navigation ----------
   void _restartChromeTimer() {
     _chromeTimer?.cancel();
@@ -812,9 +879,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     _resizeAnchor = null;
     _editAnchor = null;
     _jumpGeneration++;
-    _userBrowsing = true;
-    _jumpBrowsing = _pageOfChunk(chunk) != pageIndex;
-    _chunkAtBrowse = chunk;
+    _markManualNavigation();
     if (editMode) {
       selection = null;
       markerPen = null;
@@ -839,6 +904,17 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   void _returnFromJump() {
+    if (_showAudioReturn) {
+      _returnTimer?.cancel();
+      _manualNavigationTimer?.cancel();
+      setState(() {
+        _userBrowsing = false;
+        _manualNavigationAt = null;
+        _returnPage = null;
+      });
+      _followPage();
+      return;
+    }
     final previous = _returnPage;
     if (previous == null) return;
     _returnTimer?.cancel();
@@ -1107,13 +1183,17 @@ class _ReaderScreenState extends State<ReaderScreen>
                                           );
                                           final previousPages = pages;
                                           pages = _paginated(metrics);
-                                          if (!identical(previousPages, pages) &&
+                                          if (!identical(
+                                                previousPages,
+                                                pages,
+                                              ) &&
                                               !_navRefreshPending) {
                                             _navRefreshPending = true;
-                                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                                              _navRefreshPending = false;
-                                              if (mounted) setState(() {});
-                                            });
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((_) {
+                                                  _navRefreshPending = false;
+                                                  if (mounted) setState(() {});
+                                                });
                                           }
                                           final anchor =
                                               editMode && _editAnchor != null
@@ -1170,21 +1250,61 @@ class _ReaderScreenState extends State<ReaderScreen>
                                                 setState(() {}),
                                             blocks: blocks,
                                           );
+                                          final playerInset =
+                                              !editMode && audioActive
+                                              ? (_playerExpanded
+                                                        ? _fullPlayerHeight
+                                                        : _miniPlayerHeight) +
+                                                    8 +
+                                                    (showChrome ? 50 : 0) +
+                                                    ((_returnPage != null ||
+                                                            _showAudioReturn)
+                                                        ? _returnChipHeight
+                                                        : 0)
+                                              : 0.0;
+                                          final highlightTimeline =
+                                              HighlightTimeline(
+                                                starts: _wordStarts,
+                                                ends: _wordEnds,
+                                                position: () {
+                                                  if (_seekingAudio ||
+                                                      !_audioReady) {
+                                                    return _audioSeconds.value;
+                                                  }
+                                                  return _audio
+                                                          .position
+                                                          .inMicroseconds /
+                                                      1000000.0;
+                                                },
+                                                seekGeneration: _seekGeneration,
+                                              );
                                           final widgets = [
                                             for (
                                               var pi = 0;
                                               pi < pages.length;
                                               pi++
                                             )
-                                              _PageSheet(
-                                                onPageNumber: _goToPage,
-                                                palette: palette,
-                                                fragments: pages[pi],
-                                                ctx: ctx,
-                                                blocks: blocks,
-                                                pageNumber: pi + 1,
-                                                listenOnly:
-                                                    listenOnly && !editMode,
+                                              PlayerScrollPage(
+                                                key: ValueKey(
+                                                  'player-scroll-$pi',
+                                                ),
+                                                color: palette.page,
+                                                active: pi == pageIndex,
+                                                pageNumber: pi,
+                                                inset: playerInset,
+                                                child: _PageSheet(
+                                                  playing: playing,
+                                                  highlightTimeline:
+                                                      highlightTimeline,
+                                                  onPageNumber: _goToPage,
+                                                  palette: palette,
+                                                  fragments: pages[pi],
+                                                  ctx: ctx,
+                                                  blocks: blocks,
+                                                  pageNumber: pi + 1,
+                                                  listenOnly:
+                                                      listenOnly && !editMode,
+                                                ),
                                               ),
                                           ];
                                           return TweenAnimationBuilder<double>(
@@ -1214,9 +1334,23 @@ class _ReaderScreenState extends State<ReaderScreen>
                                                   setState(() {
                                                     pageIndex = i;
                                                     _resizeAnchor = null;
-                                                    _userBrowsing = true;
-                                                    _jumpBrowsing = true;
-                                                    _chunkAtBrowse = chunk;
+                                                    final automatic =
+                                                        _curlKey
+                                                            .currentState
+                                                            ?.automaticTurn ??
+                                                        false;
+                                                    if (!automatic) {
+                                                      _markManualNavigation();
+                                                    } else {
+                                                      WidgetsBinding.instance
+                                                          .addPostFrameCallback(
+                                                            (_) {
+                                                              if (mounted) {
+                                                                _followPage();
+                                                              }
+                                                            },
+                                                          );
+                                                    }
                                                   }),
                                               onTapCenter: () {
                                                 if (!editMode)
@@ -1254,14 +1388,20 @@ class _ReaderScreenState extends State<ReaderScreen>
               onPointerDown: (e) {
                 _chromePointers.add(e.pointer);
                 _chromeTimer?.cancel();
+                _restartPlayerCollapseTimer();
+              },
+              onPointerMove: (e) {
+                if (_playerExpanded) _restartPlayerCollapseTimer();
               },
               onPointerUp: (e) {
                 _chromePointers.remove(e.pointer);
                 _restartChromeTimer();
+                _restartPlayerCollapseTimer();
               },
               onPointerCancel: (e) {
                 _chromePointers.remove(e.pointer);
                 _restartChromeTimer();
+                _restartPlayerCollapseTimer();
               },
               child: Stack(
                 children: [
@@ -1339,38 +1479,50 @@ class _ReaderScreenState extends State<ReaderScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (_returnPage != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Material(
-                                  color: palette.chrome,
-                                  elevation: 3,
-                                  shape: StadiumBorder(
-                                    side: BorderSide(color: palette.rule),
-                                  ),
-                                  child: InkWell(
-                                    key: const ValueKey('return-to-page'),
-                                    customBorder: const StadiumBorder(),
-                                    onTap: _returnFromJump,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
-                                      ),
-                                      child: Text(
-                                        state.isAr
-                                            ? 'رجوع للصفحة ${_returnPage! + 1}'
-                                            : 'Back to page ${_returnPage! + 1}',
-                                        style: TextStyle(
-                                          color: palette.chromeText,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
+                            if (_returnPage != null || _showAudioReturn)
+                              MeasureSize(
+                                onChange: (size) => _measured(
+                                  _returnChipHeight,
+                                  size.height,
+                                  (v) => _returnChipHeight = v,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Material(
+                                    color: palette.chrome,
+                                    elevation: 3,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(color: palette.rule),
+                                    ),
+                                    child: InkWell(
+                                      key: const ValueKey('return-to-page'),
+                                      customBorder: const StadiumBorder(),
+                                      onTap: _returnFromJump,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 9,
+                                        ),
+                                        child: Text(
+                                          _showAudioReturn
+                                              ? (state.isAr
+                                                    ? 'ارجع لمكان الصوت'
+                                                    : 'Back to audio')
+                                              : state.isAr
+                                              ? 'رجوع للصفحة ${_returnPage! + 1}'
+                                              : 'Back to page ${_returnPage! + 1}',
+                                          style: TextStyle(
+                                            color: palette.chromeText,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
+
                             ValueListenableBuilder<int?>(
                               valueListenable: _scrubPreview,
                               builder: (context, preview, _) {
@@ -1434,17 +1586,32 @@ class _ReaderScreenState extends State<ReaderScreen>
                                         key: ValueKey('audio-hidden'),
                                       )
                                     : _playerExpanded
-                                    ? KeyedSubtree(
+                                    ? MeasureSize(
                                         key: const ValueKey('audio-full'),
+                                        onChange: (size) => _measured(
+                                          _fullPlayerHeight,
+                                          size.height,
+                                          (v) => _fullPlayerHeight = v,
+                                        ),
                                         child: _fullPlayer(palette, s),
                                       )
-                                    : Padding(
+                                    : MeasureSize(
                                         key: const ValueKey('audio-mini'),
-                                        padding: const EdgeInsets.only(
-                                          top: 4,
-                                          bottom: 12,
+                                        onChange: (size) => _measured(
+                                          _miniPlayerHeight,
+                                          size.height,
+                                          (v) => _miniPlayerHeight = v,
                                         ),
-                                        child: _miniPlayer(palette, state.isAr),
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                            bottom: 12,
+                                          ),
+                                          child: _miniPlayer(
+                                            palette,
+                                            state.isAr,
+                                          ),
+                                        ),
                                       ),
                               ),
                             ),
@@ -1527,7 +1694,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                 label: ar ? 'توسيع مشغل الصوت' : 'Expand audio player',
                 child: InkWell(
                   key: const ValueKey('mini-player-expand'),
-                  onTap: () => setState(() => _playerExpanded = true),
+                  onTap: () => _setPlayerExpanded(true),
                   child: SizedBox(
                     width: 42,
                     height: 42,
@@ -1584,7 +1751,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       onListenOnly: () => setState(() => listenOnly = !listenOnly),
       onClose: _stopAudio,
       bottomPad: 0,
-      onCollapse: () => setState(() => _playerExpanded = false),
+      onCollapse: () => _setPlayerExpanded(false),
     );
     return player;
   }
@@ -1637,6 +1804,8 @@ class _ReaderScreenState extends State<ReaderScreen>
 
 class _PageSheet extends StatelessWidget {
   const _PageSheet({
+    required this.playing,
+    required this.highlightTimeline,
     required this.palette,
     required this.fragments,
     required this.ctx,
@@ -1645,6 +1814,8 @@ class _PageSheet extends StatelessWidget {
     required this.listenOnly,
     required this.onPageNumber,
   });
+  final bool playing;
+  final HighlightTimeline highlightTimeline;
   final ReadPalette palette;
   final List<Fragment> fragments;
   final ReaderPaintContext ctx;
@@ -1692,6 +1863,9 @@ class _PageSheet extends StatelessWidget {
                       minHeight: 0,
                       maxHeight: double.infinity,
                       child: LiquidHighlightPage(
+                        playing: playing,
+                        enabled: ctx.activeChunk != null,
+                        timeline: highlightTimeline,
                         activeWord: ctx.activeChunk,
                         color: ctx.highlight,
                         child: Column(

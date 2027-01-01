@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -45,7 +46,12 @@ class _ShellState extends State<Shell> {
             ),
           ),
           Positioned(
-            top: MediaQuery.paddingOf(context).top + 10,
+            top:
+                math.max(
+                  MediaQuery.paddingOf(context).top,
+                  MediaQuery.viewPaddingOf(context).top,
+                ) +
+                10,
             left: 0,
             right: 0,
             child: Center(
@@ -200,13 +206,16 @@ class _MoreTab extends StatelessWidget {
     ];
     return Container(
       color: T.navy,
+      padding: EdgeInsets.only(
+        top:
+            math.max(
+              MediaQuery.paddingOf(context).top,
+              MediaQuery.viewPaddingOf(context).top,
+            ) +
+            72,
+      ),
       child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          MediaQuery.paddingOf(context).top + 84,
-          20,
-          40,
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: [
           Text(
             s.more,

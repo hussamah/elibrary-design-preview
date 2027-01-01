@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -25,89 +26,120 @@ class ShelfRow extends StatelessWidget {
   final void Function(Book) onLongPress;
   final int seed;
 
-  static const plankHeight = 16.0;
+  static const plankHeight = 22.0;
   static const lipHeight = 12.0;
+  static const shadowHeight = 10.0;
+
+  // Distance from the back edge of the plank to the front bottom edge of a book.
+  static const bookDepthOnPlank = 15.0;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: bookHeight + 28,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 26,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.45),
-                        Colors.black.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
+    return SizedBox(
+      height: bookHeight + 28 + plankHeight + lipHeight + shadowHeight,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 26,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.black.withValues(alpha: 0),
+                  ],
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final rnd = math.Random(seed * 31 + 7);
-                        // Keep the same book size on a partially filled last shelf.
-                        final slot = math.max(
-                          1.0,
-                          math.min(
-                            bookWidth + 10,
-                            constraints.maxWidth / math.max(1, books.length),
-                          ),
-                        );
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            for (final b in books)
-                              _StandingBook(
-                                key: ValueKey(b.id),
-                                book: b,
-                                slotWidth: slot,
-                                width:
-                                    (slot - 7) *
-                                    (0.90 + rnd.nextDouble() * 0.10),
-                                height:
-                                    bookHeight *
-                                    (0.90 + rnd.nextDouble() * 0.10),
-                                lean: (rnd.nextDouble() - 0.5) * 0.055,
-                                angle: 0.43 + rnd.nextDouble() * 0.10,
-                                thickness: 0.27 + rnd.nextDouble() * 0.09,
-                                onTap: () => onTap(b),
-                                onLongPress: () => onLongPress(b),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        const WoodPlank(),
-      ],
+          // Paint the plank first so books and their contact shadows sit on it.
+          const Positioned(left: 0, right: 0, bottom: 0, child: WoodPlank()),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: lipHeight + shadowHeight + plankHeight - bookDepthOnPlank,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final rnd = math.Random(seed * 31 + 7);
+                    // Keep the same book size on a partially filled last shelf.
+                    final slot = math.max(
+                      1.0,
+                      math.min(
+                        bookWidth + 10,
+                        constraints.maxWidth / math.max(1, books.length),
+                      ),
+                    );
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final b in books)
+                          _StandingBook(
+                            key: ValueKey(b.id),
+                            book: b,
+                            slotWidth: slot,
+                            width:
+                                (slot - 7) * (0.90 + rnd.nextDouble() * 0.10),
+                            height:
+                                bookHeight * (0.90 + rnd.nextDouble() * 0.10),
+                            lean: (rnd.nextDouble() - 0.5) * 0.055,
+                            angle: 0.43 + rnd.nextDouble() * 0.10,
+                            thickness: 0.27 + rnd.nextDouble() * 0.09,
+                            onTap: () => onTap(b),
+                            onLongPress: () => onLongPress(b),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+}
+
+class BookOrigin {
+  const BookOrigin(this.rect, this.sideRatio, this.depthRatio);
+  final Rect rect;
+  final double sideRatio;
+  final double depthRatio;
+}
+
+class BookShelfAnchors {
+  static final Map<String, _StandingBookState> _books = {};
+  static final ValueNotifier<String?> hidden = ValueNotifier<String?>(null);
+
+  static BookOrigin? origin(String id) {
+    final state = _books[id];
+    if (state == null || !state.mounted) return null;
+    final object = state.context.findRenderObject();
+    if (object is! RenderBox || !object.attached || !object.hasSize)
+      return null;
+    return BookOrigin(
+      state._visualRect.shift(object.localToGlobal(Offset.zero)),
+      state._sideRatio,
+      state._depthRatio,
+    );
+  }
+
+  static void setHidden(String id, bool value) {
+    if (value) {
+      hidden.value = id;
+    } else if (hidden.value == id) {
+      hidden.value = null;
+    }
   }
 }
 
@@ -139,37 +171,37 @@ class _StandingBook extends StatefulWidget {
 }
 
 class _StandingBookState extends State<_StandingBook> {
-  bool _down = false;
   bool _hover = false;
+  bool _lifted = false;
+  Timer? _liftTimer;
+  Rect _visualRect = Rect.zero;
+  double _sideRatio = .17;
+  double _depthRatio = .07;
 
-  Matrix4 _face(List<double> o, List<double> u, List<double> v) {
-    return Matrix4.fromList(<double>[
-      u[0],
-      u[1],
-      u[2],
-      0,
-      v[0],
-      v[1],
-      v[2],
-      0,
-      0,
-      0,
-      1,
-      0,
-      o[0],
-      o[1],
-      o[2],
-      1,
-    ]);
+  @override
+  void initState() {
+    super.initState();
+    BookShelfAnchors._books[widget.book.id] = this;
   }
 
-  Offset _project(Matrix4 m, double x, double y) {
-    final s = m.storage;
-    final w = s[3] * x + s[7] * y + s[15];
-    return Offset(
-      (s[0] * x + s[4] * y + s[12]) / w,
-      (s[1] * x + s[5] * y + s[13]) / w,
-    );
+  @override
+  void didUpdateWidget(covariant _StandingBook oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.book.id != widget.book.id) {
+      if (identical(BookShelfAnchors._books[oldWidget.book.id], this)) {
+        BookShelfAnchors._books.remove(oldWidget.book.id);
+      }
+      BookShelfAnchors._books[widget.book.id] = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(BookShelfAnchors._books[widget.book.id], this)) {
+      BookShelfAnchors._books.remove(widget.book.id);
+    }
+    _liftTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -181,7 +213,7 @@ class _StandingBookState extends State<_StandingBook> {
     final d = w * widget.thickness;
     final boxW = widget.slotWidth;
     final boxH = h + 20;
-    final active = _down || _hover;
+    final active = _lifted || _hover;
 
     final front = SizedBox(
       width: w,
@@ -221,13 +253,6 @@ class _StandingBookState extends State<_StandingBook> {
     final top = CustomPaint(size: Size(w, d), painter: _PageEdgesPainter(c));
 
     final faces = [spine, top, front];
-    final faceMatrices = [
-      // Left spine: local x runs from the back towards the front.
-      _face([0, 0, d], [0, 0, -1], [0, 1, 0]),
-      // Top page block: local y runs from the back towards the front.
-      _face([0, 0, d], [1, 0, 0], [0, 0, -1]),
-      _face([0, 0, 0], [1, 0, 0], [0, 1, 0]),
-    ];
     final faceSizes = [Size(d, h), Size(w, d), Size(w, h)];
 
     return Semantics(
@@ -240,10 +265,14 @@ class _StandingBookState extends State<_StandingBook> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-          onTapDown: (_) => setState(() => _down = true),
-          onTapUp: (_) => setState(() => _down = false),
-          onTapCancel: () => setState(() => _down = false),
+          onLongPress: () {
+            _liftTimer?.cancel();
+            setState(() => _lifted = true);
+            _liftTimer = Timer(const Duration(milliseconds: 450), () {
+              if (mounted) setState(() => _lifted = false);
+            });
+            widget.onLongPress();
+          },
           child: SizedBox(
             width: boxW,
             height: boxH,
@@ -252,95 +281,136 @@ class _StandingBookState extends State<_StandingBook> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               builder: (context, lift, _) {
-                final yaw = -(widget.angle - lift * 0.13);
-                final scene = Matrix4.translationValues(w / 2, h / 2, 0)
-                  ..multiply(Matrix4.identity()..setEntry(3, 2, 0.0011))
-                  ..multiply(Matrix4.rotationZ(widget.lean * (1 - lift * 0.5)))
-                  ..multiply(Matrix4.rotationX(0.30 + lift * 0.03))
-                  ..multiply(Matrix4.rotationY(yaw))
-                  ..multiply(Matrix4.translationValues(-w / 2, -h / 2, 0));
+                // A level front base rests directly on the plank. The side and
+                // top faces recede toward the back of the same wooden surface.
+                final shownW = math.min(boxW - 3, w);
+                final spineW =
+                    shownW * (0.15 + (widget.thickness - 0.27) * 0.3);
+                final frontW = shownW - spineW;
+                final depthY = (w * 0.085).clamp(5.0, 9.0);
+                final left = (boxW - shownW) / 2;
+                final bottom = boxH - 5 * lift;
+                final frontTop = bottom - (h - depthY);
+                final backOffsetX = -spineW;
 
-                final transformed = [
-                  for (final f in faceMatrices)
-                    Matrix4.copy(scene)..multiply(f),
-                ];
-                var minX = double.infinity, maxX = -double.infinity;
-                var minY = double.infinity, maxY = -double.infinity;
-                for (var i = 0; i < transformed.length; i++) {
-                  final fs = faceSizes[i];
-                  for (final p in [
-                    Offset.zero,
-                    Offset(fs.width, 0),
-                    Offset(0, fs.height),
-                    Offset(fs.width, fs.height),
-                  ]) {
-                    final q = _project(transformed[i], p.dx, p.dy);
-                    minX = math.min(minX, q.dx);
-                    maxX = math.max(maxX, q.dx);
-                    minY = math.min(minY, q.dy);
-                    maxY = math.max(maxY, q.dy);
-                  }
-                }
+                final spineMatrix = Matrix4.fromList(<double>[
+                  spineW / d,
+                  depthY / d,
+                  0,
+                  0,
+                  0,
+                  (h - depthY) / h,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  left,
+                  frontTop - depthY,
+                  0,
+                  1,
+                ]);
+                final topMatrix = Matrix4.fromList(<double>[
+                  frontW / w,
+                  0,
+                  0,
+                  0,
+                  -backOffsetX / d,
+                  depthY / d,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  left,
+                  frontTop - depthY,
+                  0,
+                  1,
+                ]);
+                final frontMatrix = Matrix4.fromList(<double>[
+                  frontW / w,
+                  0,
+                  0,
+                  0,
+                  0,
+                  (h - depthY) / h,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  left + spineW,
+                  frontTop,
+                  0,
+                  1,
+                ]);
+                final matrices = [spineMatrix, topMatrix, frontMatrix];
 
-                // Fit within the slot, including the area needed for a lift.
-                final fit = math.min(
-                  1.0,
-                  math.min((boxW - 3) / (maxX - minX), h / (maxY - minY)),
-                );
-                final shownW = (maxX - minX) * fit;
-                final dx = (boxW - shownW) / 2 - minX * fit;
-                final dy = boxH - maxY * fit - 5 * lift;
-                final outer = Matrix4.translationValues(dx, dy, 0)
-                  ..multiply(Matrix4.diagonal3Values(fit, fit, 1));
+                final contact = Path()
+                  ..moveTo(left, boxH - depthY)
+                  ..lineTo(left + frontW, boxH - depthY)
+                  ..lineTo(left + shownW, boxH)
+                  ..lineTo(left + spineW, boxH)
+                  ..close();
 
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Cast shadow on the back of the bookcase.
-                    Positioned(
-                      left: (boxW - shownW) / 2 + 4,
-                      bottom: 3,
-                      width: shownW,
-                      height: (maxY - minY) * fit - 4,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.48),
-                                blurRadius: 12 + lift * 6,
-                                spreadRadius: -2,
-                                offset: Offset(5 + lift * 3, 3),
-                              ),
-                            ],
+                _visualRect = Rect.fromLTWH(left, frontTop - depthY, shownW, h);
+                _sideRatio = spineW / shownW;
+                _depthRatio = depthY / h;
+
+                return ValueListenableBuilder<String?>(
+                  valueListenable: BookShelfAnchors.hidden,
+                  builder: (context, hidden, child) =>
+                      Opacity(opacity: hidden == b.id ? 0 : 1, child: child),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Small shadow against the back of the bookcase.
+                      Positioned(
+                        left: left + 4,
+                        top: frontTop + 2,
+                        width: shownW,
+                        height: h - 3,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.30),
+                                  blurRadius: 8 + lift * 6,
+                                  spreadRadius: -3,
+                                  offset: Offset(4 + lift * 3, 0),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    // Soft contact shadow where the book meets the wooden shelf.
-                    Positioned(
-                      left: (boxW - shownW) / 2 - 2,
-                      bottom: -7,
-                      width: shownW + 6,
-                      height: 13,
-                      child: const IgnorePointer(
-                        child: CustomPaint(painter: _ContactShadowPainter()),
-                      ),
-                    ),
-                    for (var i = 0; i < faces.length; i++)
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        width: faceSizes[i].width,
-                        height: faceSizes[i].height,
-                        child: Transform(
-                          transform: Matrix4.copy(outer)
-                            ..multiply(transformed[i]),
-                          child: faces[i],
+                      // Contact shadow painted on the wooden surface.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _ContactShadowPainter(contact, lift),
+                          ),
                         ),
                       ),
-                  ],
+                      for (var i = 0; i < faces.length; i++)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: faceSizes[i].width,
+                          height: faceSizes[i].height,
+                          child: Transform(
+                            alignment: Alignment.topLeft,
+                            transform: matrices[i],
+                            child: faces[i],
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -451,31 +521,32 @@ class _PageEdgesPainter extends CustomPainter {
 }
 
 class _ContactShadowPainter extends CustomPainter {
-  const _ContactShadowPainter();
+  const _ContactShadowPainter(this.contact, this.lift);
+  final Path contact;
+  final double lift;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height * 0.48);
-    canvas.scale(size.width / 2, size.height / 2);
-    canvas.drawCircle(
-      Offset.zero,
-      1,
+    canvas.drawPath(
+      contact.shift(Offset(2 + lift * 2, 1.5)),
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.black.withValues(alpha: 0.78),
-            Colors.black.withValues(alpha: 0.42),
-            Colors.black.withValues(alpha: 0),
-          ],
-          stops: const [0, 0.5, 1],
-        ).createShader(const Rect.fromLTRB(-1, -1, 1, 1)),
+        ..color = Colors.black.withValues(alpha: 0.55 - lift * 0.2)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.5 + lift * 2),
     );
-    canvas.restore();
+    final bounds = contact.getBounds();
+    canvas.drawLine(
+      Offset(bounds.left + bounds.width * .17, bounds.bottom + .4),
+      Offset(bounds.right, bounds.bottom + .4),
+      Paint()
+        ..color = Colors.black.withValues(alpha: .72 - lift * .4)
+        ..strokeWidth = 2.2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _ContactShadowPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ContactShadowPainter oldDelegate) =>
+      oldDelegate.contact != contact || oldDelegate.lift != lift;
 }
 
 /// Wooden plank: top surface + front lip with grain.

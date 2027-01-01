@@ -50,6 +50,15 @@ class PageCurlViewState extends State<PageCurlView>
   Size _size = Size.zero;
   int? _pointer;
   int _turnIndex = 0;
+  int? _autoDestination;
+  bool automaticTurn = false;
+
+  int get _nextIndex => automaticTurn && _autoDestination != null
+      ? _autoDestination!
+      : widget.index + 1;
+  int get _prevIndex => automaticTurn && _autoDestination != null
+      ? _autoDestination!
+      : widget.index - 1;
   bool _dragging = false;
   bool _settling = false;
   VelocityTracker? _velocity;
@@ -59,7 +68,7 @@ class PageCurlViewState extends State<PageCurlView>
   VoidCallback? _afterAnim;
 
   static const _threshold = 14.0;
-  static const _edge = 0.28;
+  static const _edge = 0.35;
 
   @override
   void initState() {
@@ -132,6 +141,11 @@ class PageCurlViewState extends State<PageCurlView>
     final delta = e.position - _startGlobal;
 
     if (!_dragging) {
+      // Lock vertical gestures to scrolling for the remainder of the pointer.
+      if (delta.dy.abs() >= 12 && delta.dy.abs() > delta.dx.abs() * 1.2) {
+        _pointer = null;
+        return;
+      }
       if (delta.distance < _threshold) return;
       if (delta.dx.abs() < _threshold ||
           delta.dx.abs() <= delta.dy.abs() * 1.3) {
@@ -148,6 +162,8 @@ class PageCurlViewState extends State<PageCurlView>
         _pointer = null;
         return;
       }
+      automaticTurn = false;
+      _autoDestination = null;
       _dir = dir;
       _turnIndex = widget.index;
       _cornerBottom = _start.dy >= _size.height / 2;
@@ -204,7 +220,11 @@ class PageCurlViewState extends State<PageCurlView>
     _afterAnim = () {
       setState(() => _dir = _Dir.none);
       if (complete && widget.index == fromIndex) {
-        final next = dir == _Dir.next ? fromIndex + 1 : fromIndex - 1;
+        final next = automaticTurn && _autoDestination != null
+            ? _autoDestination!
+            : dir == _Dir.next
+            ? fromIndex + 1
+            : fromIndex - 1;
         if (next >= 0 && next < widget.pages.length)
           widget.onIndexChanged(next);
       }
@@ -214,10 +234,12 @@ class PageCurlViewState extends State<PageCurlView>
   }
 
   /// Programmatic turn (edge taps, auto advance).
-  void turn(bool next) {
+  void turn(bool next, {bool automatic = false, int? destination}) {
     if (!widget.enabled || _busy || _dragging || _size == Size.zero) return;
     if (next && widget.index >= widget.pages.length - 1) return;
     if (!next && widget.index <= 0) return;
+    automaticTurn = automatic;
+    _autoDestination = automatic ? destination : null;
     _pointer = null;
     _dir = next ? _Dir.next : _Dir.prev;
     _turnIndex = widget.index;
@@ -319,15 +341,15 @@ class PageCurlViewState extends State<PageCurlView>
         if (_dir == _Dir.none) {
           children.add(_page(i));
         } else if (_dir == _Dir.next) {
-          if (i + 1 < pages.length) children.add(_page(i + 1));
+          if (_nextIndex < pages.length) children.add(_page(_nextIndex));
           // flat part of the current page: away from the corner
           children.add(_clipped(i, true));
           children.add(_overlay());
         } else {
           children.add(_page(i));
-          if (i - 1 >= 0) {
+          if (_prevIndex >= 0) {
             // the returning previous page: its corner-side part lies flat
-            children.add(_clipped(i - 1, false));
+            children.add(_clipped(_prevIndex, false));
             children.add(_overlay());
           }
         }
