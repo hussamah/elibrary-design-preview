@@ -48,7 +48,7 @@ class _ShellState extends State<Shell> {
                   MediaQuery.paddingOf(context).top,
                   MediaQuery.viewPaddingOf(context).top,
                 ) +
-                6,
+                2,
             left: 0,
             right: 0,
             child: IgnorePointer(
@@ -67,7 +67,7 @@ class _ShellState extends State<Shell> {
                     opacity: _tab == 0 && state.libraryTopHidden ? 0 : 1,
                     child: Padding(
                       padding: EdgeInsetsDirectional.only(
-                        start: _tab == 0 ? 42 : 12,
+                        start: _tab == 0 ? 60 : 12,
                         end: _tab == 0 ? 52 : 12,
                       ),
                       child: Center(
@@ -94,14 +94,14 @@ class _ShellState extends State<Shell> {
                     MediaQuery.paddingOf(context).top,
                     MediaQuery.viewPaddingOf(context).top,
                   ) +
-                  8,
+                  2,
               start: 6,
               child: Tooltip(
                 message: state.libraryTopHidden
                     ? (state.isAr ? 'إظهار الشريط العلوي' : 'Show top bar')
                     : (state.isAr ? 'إخفاء الشريط العلوي' : 'Hide top bar'),
                 child: Material(
-                  color: const Color(0xFF182330).withValues(alpha: .55),
+                  color: Colors.transparent,
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -111,8 +111,8 @@ class _ShellState extends State<Shell> {
                       state.toggleLibraryTop();
                     },
                     child: SizedBox(
-                      width: 34,
-                      height: 34,
+                      width: 44,
+                      height: 44,
                       child: Icon(
                         state.libraryTopHidden
                             ? Icons.keyboard_arrow_down_rounded
@@ -178,16 +178,13 @@ class _TopNav extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      height: 36,
-                      constraints: const BoxConstraints(minWidth: 40),
+                      height: 44,
+                      constraints: const BoxConstraints(minWidth: 44),
                       padding: EdgeInsets.symmetric(
-                        horizontal: w < 380 ? 9 : (w < 600 ? 14 : 22),
+                        horizontal: w < 380 ? 5 : (w < 600 ? 8 : 16),
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        color: index == i
-                            ? const Color(0xFF2B3949)
-                            : const Color(0xFF182330).withValues(alpha: .42),
+                      decoration: const BoxDecoration(
+                        color: Colors.transparent,
                       ),
                       child: Center(
                         widthFactor: 1,
@@ -218,15 +215,15 @@ class _TopNav extends StatelessWidget {
             Tooltip(
               message: searchLabel ?? '',
               child: Material(
-                color: const Color(0xFF182330).withValues(alpha: .55),
+                color: Colors.transparent,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: const ValueKey('library-search-button'),
                   onTap: onSearch,
                   child: SizedBox(
-                    width: 34,
-                    height: 34,
+                    width: 44,
+                    height: 44,
                     child: Icon(
                       Icons.search_rounded,
                       size: 19,
