@@ -14,6 +14,7 @@ import '../reader/content.dart';
 import '../reader/edit_toolbar.dart';
 import '../reader/fragment_view.dart';
 import '../reader/liquid_highlight.dart';
+import '../reader/highlight_contrast.dart';
 import '../reader/inline_images.dart';
 import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
@@ -24,6 +25,39 @@ class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.book});
   final Book book;
 
+  static void prewarm(BuildContext context, List<Book> books) {
+    final state = AppScope.of(context);
+    final screen = MediaQuery.sizeOf(context);
+    if (screen.width >= 760) return;
+    final padding = MediaQuery.paddingOf(context);
+    final size = Size(
+      screen.width,
+      screen.height - padding.top - padding.bottom,
+    );
+    if (books.isEmpty) return;
+    final book = books.first;
+    final content = _ReaderScreenState._savedEdits.putIfAbsent(
+      book.id,
+      sampleChapter,
+    );
+    final metrics = ReaderMetrics(
+      pageSize: size,
+      fontSize: state.fontSize,
+      palette: ReadPalette.of(state.readTheme),
+    );
+    final saved = _ReaderScreenState._savedLayouts[book.id];
+    if (saved == null || saved.$1 != size || saved.$2 != state.fontSize) {
+      _ReaderScreenState._savedLayouts[book.id] = (
+        size,
+        state.fontSize,
+        paginate(content, metrics),
+      );
+    }
+    for (final image in inlineImages) {
+      unawaited(precacheImage(AssetImage(image.path), context));
+    }
+  }
+
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
@@ -31,6 +65,8 @@ class ReaderScreen extends StatefulWidget {
 class _ReaderScreenState extends State<ReaderScreen>
     with SingleTickerProviderStateMixin {
   static final Map<String, List<Block>> _savedEdits = {};
+  static final Map<String, (Size, double, List<List<Fragment>>)> _savedLayouts =
+      {};
   late final List<Block> blocks = _savedEdits.putIfAbsent(
     widget.book.id,
     sampleChapter,
@@ -803,13 +839,32 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   void _invalidateLayout() {
     _layoutRevision++;
+    _savedLayouts.remove(widget.book.id);
   }
 
   List<List<Fragment>> _paginated(ReaderMetrics metrics) {
     _lastMetrics = metrics;
     final key = (metrics.pageSize, metrics.fontSize, _layoutRevision);
     if (_layoutPages == null || _layoutKey != key) {
-      _layoutPages = paginate(blocks, metrics);
+      final saved = _savedLayouts[widget.book.id];
+      if (_layoutPages == null &&
+          _layoutRevision == 0 &&
+          saved != null &&
+          saved.$1 == metrics.pageSize &&
+          saved.$2 == metrics.fontSize) {
+        _layoutPages = saved.$3;
+      } else {
+        _layoutPages = paginate(blocks, metrics);
+      }
+      _savedLayouts.remove(widget.book.id);
+      if (_savedLayouts.length >= 6) {
+        _savedLayouts.remove(_savedLayouts.keys.first);
+      }
+      _savedLayouts[widget.book.id] = (
+        metrics.pageSize,
+        metrics.fontSize,
+        _layoutPages!,
+      );
       _layoutKey = key;
     }
     return _layoutPages!;
@@ -1081,8 +1136,11 @@ class _ReaderScreenState extends State<ReaderScreen>
     final state = AppScope.of(context);
     final s = S.of(state);
     final palette = ReadPalette.of(state.readTheme);
-    final hl = highlightColors[state.highlightIndex].color.withValues(
-      alpha: palette.isDark ? 0.85 : 0.95,
+    final chosenHighlight = highlightColors[state.highlightIndex].color;
+    final hl = readingHighlightColor(
+      chosen: chosenHighlight,
+      page: palette.page,
+      isDark: palette.isDark,
     );
 
     return Scaffold(
@@ -1868,6 +1926,8 @@ class _PageSheet extends StatelessWidget {
                         timeline: highlightTimeline,
                         activeWord: ctx.activeChunk,
                         color: ctx.highlight,
+                        pageColor: palette.page,
+                        textColor: palette.text,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,

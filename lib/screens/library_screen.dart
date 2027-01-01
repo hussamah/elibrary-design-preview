@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'dart:math' as math;
@@ -9,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../strings.dart';
+import 'reader_screen.dart';
 import '../theme.dart';
 import '../widgets/add_pdf_sheet.dart';
 import '../widgets/book_cover.dart';
@@ -28,8 +30,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _query = '';
   final _searchCtrl = TextEditingController();
 
+  Timer? _prewarmTimer;
+  bool _prewarmScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prewarmScheduled) return;
+    _prewarmScheduled = true;
+    _prewarmTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      final state = AppScope.of(context);
+      ReaderScreen.prewarm(context, state.books);
+    });
+  }
+
   @override
   void dispose() {
+    _prewarmTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }

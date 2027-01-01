@@ -170,7 +170,6 @@ class _FragmentViewState extends State<FragmentView> {
     for (var w = f.start; w < f.end; w++) {
       final ws = b.styles[w];
       final g = ctx.globalWord(f.block, w);
-      final isActive = ctx.activeChunk != null && g == ctx.activeChunk;
       final isSel =
           ctx.selection != null &&
           g >= ctx.selection!.$1 &&
@@ -207,13 +206,6 @@ class _FragmentViewState extends State<FragmentView> {
           rec.onTap = () => ctx.onWordTap!(f.block, w);
         }
         _recognizers.add(rec);
-      }
-      if (isActive && !isSel) {
-        style = style.copyWith(
-          color: ctx.highlight.computeLuminance() > 0.45
-              ? const Color(0xFF1E1A14)
-              : style.color,
-        );
       }
       final wordText = b.words[w] + (w < b.words.length - 1 ? ' ' : '');
       ranges[g] = (offset, offset + b.words[w].length);

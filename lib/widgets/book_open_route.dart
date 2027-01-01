@@ -28,6 +28,47 @@ class BookOpenRoute extends PageRouteBuilder<void> {
 
   final Book book;
   final bool reduced;
+  bool _closing = false;
+  bool _disposed = false;
+
+  @override
+  TickerFuture didPush() {
+    final result = super.didPush();
+    if (!reduced) {
+      // Hold the initial shelf position until the lightweight first frame
+      // has actually been rendered.
+      controller!.stop();
+    }
+    return result;
+  }
+
+  void startOpening() {
+    if (_closing || _disposed || reduced) return;
+    controller!.forward(from: 0);
+  }
+
+  void pauseOpening() {
+    if (_closing || _disposed) return;
+    controller!.stop();
+    controller!.value = 950 / 1200;
+  }
+
+  void resumeOpening() {
+    if (_closing || _disposed) return;
+    controller!.forward();
+  }
+
+  @override
+  bool didPop(void result) {
+    _closing = true;
+    return super.didPop(result);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 class _BookOpenTransition extends StatefulWidget {
@@ -42,21 +83,75 @@ class _BookOpenTransitionState extends State<_BookOpenTransition> {
   late final BookOrigin? _initial = BookShelfAnchors.origin(widget.book.id);
   Widget? _reader;
   Animation<double>? _animation;
+  BookOpenRoute? _route;
+  bool _started = false;
+
+  void _afterFrames(int count, VoidCallback callback) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (count <= 1) {
+        callback();
+      } else {
+        _afterFrames(count - 1, callback);
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reader ??= RepaintBoundary(child: ReaderScreen(book: widget.book));
-    final a = ModalRoute.of(context)!.animation!;
+    final route = ModalRoute.of(context)! as BookOpenRoute;
+    _route = route;
+    if (route.reduced) {
+      _reader ??= RepaintBoundary(child: ReaderScreen(book: widget.book));
+    }
+    final a = route.animation!;
     if (_animation != a) {
       _animation?.removeStatusListener(_status);
+      _animation?.removeListener(_progress);
       _animation = a;
       a.addStatusListener(_status);
+      a.addListener(_progress);
+    }
+    if (!_started && !route.reduced) {
+      _started = true;
+      _afterFrames(2, route.startOpening);
     }
   }
 
+  void _progress() {
+    final route = _route;
+    final a = _animation;
+    if (route != null &&
+        a != null &&
+        !route.reduced &&
+        !route._closing &&
+        a.value > 0 &&
+        BookShelfAnchors.hidden.value != widget.book.id) {
+      BookShelfAnchors.setHidden(widget.book.id, true);
+    }
+    if (route == null ||
+        a == null ||
+        route.reduced ||
+        route._closing ||
+        _reader != null ||
+        a.value < 950 / 1200) {
+      return;
+    }
+
+    // Build and lay out the reader only after flight and cover opening.
+    // Pause on the fully opened page so no expansion frames are skipped.
+    _reader = RepaintBoundary(child: ReaderScreen(book: widget.book));
+    route.pauseOpening();
+    setState(() {});
+    _afterFrames(2, route.resumeOpening);
+  }
+
   void _status(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed) {
+    // Restarting from zero at the beginning of opening also reports dismissed.
+    // Restore the shelf book only after the closing animation finishes.
+    if (status == AnimationStatus.dismissed && (_route?._closing ?? false)) {
       BookShelfAnchors.setHidden(widget.book.id, false);
     }
   }
@@ -64,16 +159,13 @@ class _BookOpenTransitionState extends State<_BookOpenTransition> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
-        BookShelfAnchors.setHidden(widget.book.id, true);
-      }
-    });
+    // Leave the original book visible until the flying book starts moving.
   }
 
   @override
   void dispose() {
     _animation?.removeStatusListener(_status);
+    _animation?.removeListener(_progress);
     final id = widget.book.id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       BookShelfAnchors.setHidden(id, false);
@@ -202,11 +294,14 @@ class _BookOpenTransitionState extends State<_BookOpenTransition> {
 
         return AnimatedBuilder(
           animation: animation,
-          child: _reader,
+          child: _reader ?? const SizedBox.shrink(),
           builder: (context, reader) {
             final ms = animation.value * 1200;
             final flightRaw = _phase(ms, 0, 450);
-            final flight = Curves.easeOutCubic.transform(flightRaw);
+            // Opening starts gently, just as the closing flight does.
+            final flight = (_route?._closing ?? false)
+                ? Curves.easeOutCubic.transform(flightRaw)
+                : Curves.easeInOutCubic.transform(flightRaw);
             final open = Curves.easeInOutCubic.transform(_phase(ms, 450, 950));
             final expand = Curves.easeInOutCubic.transform(
               _phase(ms, 950, 1200),

@@ -113,12 +113,12 @@ class HighlightColor {
 }
 
 const highlightColors = <HighlightColor>[
-  HighlightColor('بيج', 'Beige', Color(0xFFECCB7C)),
-  HighlightColor('أصفر', 'Yellow', Color(0xFFFFE27A)),
-  HighlightColor('أخضر', 'Green', Color(0xFFB9E6B0)),
-  HighlightColor('أزرق', 'Blue', Color(0xFFB3D8FA)),
-  HighlightColor('وردي', 'Pink', Color(0xFFF8C1D4)),
-  HighlightColor('برتقالي', 'Orange', Color(0xFFFAC79A)),
+  HighlightColor('عنبري ذهبي', 'Warm amber', Color(0xFFFFB000)),
+  HighlightColor('أصفر', 'Yellow', Color(0xFFF5C400)),
+  HighlightColor('أخضر', 'Green', Color(0xFF35C96B)),
+  HighlightColor('أزرق', 'Blue', Color(0xFF32A8FF)),
+  HighlightColor('وردي', 'Pink', Color(0xFFFF5CA8)),
+  HighlightColor('برتقالي', 'Orange', Color(0xFFFF8C1A)),
 ];
 
 ThemeData buildTheme() {
