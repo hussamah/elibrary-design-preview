@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../app_state.dart';
 import '../theme.dart';
 import 'book_cover.dart';
+import 'book_parallax.dart';
+import 'book_motion.dart';
 
 /// One wooden shelf row with 3D books standing on it.
 class ShelfRow extends StatelessWidget {
@@ -17,8 +21,10 @@ class ShelfRow extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     this.seed = 0,
+    this.topReduction = 0,
   });
 
+  final double topReduction;
   final List<Book> books;
   final double bookWidth;
   final double bookHeight;
@@ -36,10 +42,38 @@ class ShelfRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: bookHeight + 28 + plankHeight + lipHeight + shadowHeight,
+      height:
+          bookHeight +
+          28 -
+          topReduction +
+          plankHeight +
+          lipHeight +
+          shadowHeight,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: _TiltBuilder(
+                transform: _wallTransform,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0x0CFFFFFF),
+                        Color(0x10000000),
+                        Color(0x08FFFFFF),
+                        Color(0x00000000),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -141,6 +175,141 @@ class BookShelfAnchors {
       hidden.value = null;
     }
   }
+
+  static Rect? _globalRect(_StandingBookState state) {
+    if (!state.mounted) return null;
+    final object = state.context.findRenderObject();
+    if (object is! RenderBox || !object.attached || !object.hasSize) {
+      return null;
+    }
+    return state._visualRect.shift(object.localToGlobal(Offset.zero));
+  }
+
+  static void land(String id) {
+    final landed = _books[id];
+    if (landed == null || !landed.mounted) return;
+    if (MediaQuery.disableAnimationsOf(landed.context)) return;
+    final rect = _globalRect(landed);
+    _RockClock.instance.kick(id, 2.7);
+    if (rect == null) return;
+
+    _StandingBookState? left;
+    _StandingBookState? right;
+    double leftDistance = double.infinity;
+    double rightDistance = double.infinity;
+    for (final other in _books.values) {
+      if (identical(other, landed)) continue;
+      final r = _globalRect(other);
+      if (r == null || (r.bottom - rect.bottom).abs() > 12) continue;
+      final dx = r.center.dx - rect.center.dx;
+      if (dx < 0 && -dx < leftDistance) {
+        leftDistance = -dx;
+        left = other;
+      } else if (dx > 0 && dx < rightDistance) {
+        rightDistance = dx;
+        right = other;
+      }
+    }
+    final reach = rect.width * 2.2;
+    if (left != null && leftDistance <= reach) {
+      _RockClock.instance.kick(
+        left.widget.book.id,
+        -.95,
+        delay: .05 + (left._physics.delay * .8),
+        vary: false,
+      );
+    }
+    if (right != null && rightDistance <= reach) {
+      _RockClock.instance.kick(
+        right.widget.book.id,
+        .95,
+        delay: .05 + (right._physics.delay * .8),
+        vary: false,
+      );
+    }
+  }
+
+  static void settleAll() {
+    for (final entry in _books.entries) {
+      final state = entry.value;
+      if (!state.mounted) continue;
+      final r = _globalRect(state);
+      if (r == null) continue;
+      final screen = MediaQuery.sizeOf(state.context);
+      if (r.bottom < 0 || r.top > screen.height) continue;
+      final direction = state.widget.book.id.hashCode.isEven ? 1.0 : -1.0;
+      _RockClock.instance.kick(entry.key, 1.8 * direction);
+    }
+  }
+}
+
+class _RockImpulse {
+  _RockImpulse(this.start, this.degrees, this.period, this.damping);
+  final double start;
+  final double degrees;
+  final double period;
+  final double damping;
+  double get duration => period * 2.65;
+}
+
+/// One clock drives the short settling motions of all affected books.
+class _RockClock extends ChangeNotifier {
+  static final instance = _RockClock();
+  final Stopwatch _watch = Stopwatch()..start();
+  final Map<String, _RockImpulse> _impulses = {};
+  late final Ticker _ticker = Ticker(_tick);
+
+  double get _now => _watch.elapsedMicroseconds / 1000000;
+
+  void kick(String id, double degrees, {double delay = 0, bool vary = true}) {
+    final physics = BookShelfAnchors._books[id]?._physics;
+    final period = physics?.rockingPeriod ?? .8;
+    final damping = physics?.rockingDamping ?? 1.18;
+    final amplitude = vary && physics != null
+        ? degrees * (.70 + (physics.rockingAmplitude - .70) * 2)
+        : degrees;
+    // Normalize the first peak; absolute rocking never exceeds three degrees.
+    final peak = math.exp(-damping * period / 4);
+    _impulses[id] = _RockImpulse(
+      _now + delay,
+      amplitude.clamp(-3.0, 3.0).toDouble() / peak,
+      period,
+      damping,
+    );
+    if (!_ticker.isActive) _ticker.start();
+  }
+
+  double angle(String id) {
+    final impulse = _impulses[id];
+    if (impulse == null) return 0;
+    final t = _now - impulse.start;
+    if (t <= 0 || t >= impulse.duration) return 0;
+    final fadeStart = impulse.duration - .4;
+    final endFade = t > fadeStart
+        ? ((impulse.duration - t) / .4).clamp(0.0, 1.0)
+        : 1.0;
+    final degrees =
+        impulse.degrees *
+        math.sin(2 * math.pi * t / impulse.period) *
+        math.exp(-impulse.damping * t) *
+        endFade;
+    return degrees.clamp(-3.0, 3.0).toDouble() * math.pi / 180;
+  }
+
+  void _tick(Duration elapsed) {
+    final now = _now;
+    _impulses.removeWhere(
+      (_, impulse) => now - impulse.start >= impulse.duration,
+    );
+    notifyListeners();
+    if (_impulses.isEmpty) _ticker.stop();
+  }
+
+  void stop() {
+    if (_ticker.isActive) _ticker.stop();
+    _impulses.clear();
+    notifyListeners();
+  }
 }
 
 class _StandingBook extends StatefulWidget {
@@ -171,6 +340,108 @@ class _StandingBook extends StatefulWidget {
 }
 
 class _StandingBookState extends State<_StandingBook> {
+  Matrix4 _bookTransform(Offset tilt) {
+    if (tilt == Offset.zero) return Matrix4.identity();
+    const maxAngle = (5 / 1.3) * math.pi / 180;
+    final pivotX = _visualRect.center.dx;
+    final pivotY = _visualRect.bottom;
+    return Matrix4.identity()
+      ..translateByDouble(pivotX + tilt.dx * 3, pivotY, 0, 1)
+      ..multiply(Matrix4.identity()..setEntry(3, 2, .0012))
+      ..rotateY(tilt.dx * maxAngle)
+      ..rotateX(-tilt.dy * maxAngle)
+      ..translateByDouble(-pivotX, -pivotY, 0, 1);
+  }
+
+  Matrix4 _rockTransform(Offset unused) {
+    final angle = _RockClock.instance.angle(widget.book.id);
+    if (angle == 0) return Matrix4.identity();
+    final x = _visualRect.center.dx;
+    final y = _visualRect.bottom;
+    return Matrix4.identity()
+      ..translateByDouble(x, y, 0, 1)
+      ..rotateZ(angle)
+      ..translateByDouble(-x, -y, 0, 1);
+  }
+
+  Matrix4 _shadowTransform(Offset tilt) =>
+      Matrix4.translationValues(-tilt.dx * 4, -tilt.dy * 1.5, 0);
+
+  late BookPhysics _physics = _makePhysics();
+  BookMotionDriver? _driver;
+  IndividualBookMotion? _motion;
+  final _individualLight = ValueNotifier<Offset>(Offset.zero);
+  ValueListenable<double>? _lampListenable;
+
+  BookPhysics _makePhysics() => BookPhysics(
+    widget.book.id,
+    slenderness: widget.height / widget.width,
+    thickness: widget.thickness,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final driver = BookParallax.driverOf(context);
+    final lamp = BookParallax.lampOf(context);
+    _lampListenable?.removeListener(_updateLight);
+    _lampListenable = lamp;
+    _lampListenable?.addListener(_updateLight);
+    if (driver != _driver) {
+      if (_motion != null) {
+        _driver?.remove(_motion!);
+        _motion!.value.removeListener(_updateLight);
+        _motion!.dispose();
+      }
+      _driver = driver;
+      _motion = null;
+      if (driver != null) {
+        _physics = _makePhysics();
+        final state = AppScope.of(context);
+        // Ripple from the side on which the lamp hangs, with stable jitter.
+        final rect = _visualRect;
+        final w = MediaQuery.sizeOf(context).width;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _motion == null) return;
+          final object = context.findRenderObject();
+          if (object is RenderBox && object.attached) {
+            final x =
+                object.localToGlobal(Offset.zero).dx + _visualRect.center.dx;
+            final fromLamp = state.isAr ? x / w : 1 - x / w;
+            _motion!.delay = (_physics.delay + .07 * fromLamp.clamp(0.0, 1.0))
+                .clamp(0.0, .18)
+                .toDouble();
+          }
+        });
+        _motion = IndividualBookMotion(
+          id: widget.book.id,
+          physics: _physics,
+          delay: (_physics.delay + (rect.isEmpty ? .035 : .02)).clamp(0.0, .18),
+          onSettled: (direction) {
+            if (mounted) {
+              _RockClock.instance.kick(widget.book.id, 1.7 * direction);
+            }
+          },
+        );
+        _motion!.value.addListener(_updateLight);
+        driver.add(_motion!);
+      }
+    }
+  }
+
+  void _updateLight() {
+    final motion = _motion?.value.value ?? Offset.zero;
+    final lamp = (_lampListenable?.value ?? 0) / (9 * math.pi / 180);
+    final next = Offset(
+      (motion.dx * .85 + lamp * .30).clamp(-1.0, 1.0).toDouble(),
+      motion.dy.clamp(-1.0, 1.0).toDouble(),
+    );
+    if ((next - _individualLight.value).distance > .0008 ||
+        (next == Offset.zero && _individualLight.value != Offset.zero)) {
+      _individualLight.value = next;
+    }
+  }
+
   bool _hover = false;
   bool _lifted = false;
   Timer? _liftTimer;
@@ -197,6 +468,13 @@ class _StandingBookState extends State<_StandingBook> {
 
   @override
   void dispose() {
+    _lampListenable?.removeListener(_updateLight);
+    if (_motion != null) {
+      _driver?.remove(_motion!);
+      _motion!.value.removeListener(_updateLight);
+      _motion!.dispose();
+    }
+    _individualLight.dispose();
     if (identical(BookShelfAnchors._books[widget.book.id], this)) {
       BookShelfAnchors._books.remove(widget.book.id);
     }
@@ -245,6 +523,7 @@ class _StandingBookState extends State<_StandingBook> {
               ),
             ),
           ),
+          IgnorePointer(child: _BookSheen(source: _individualLight)),
         ],
       ),
     );
@@ -373,42 +652,68 @@ class _StandingBookState extends State<_StandingBook> {
                         top: frontTop + 2,
                         width: shownW,
                         height: h - 3,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.30),
-                                  blurRadius: 8 + lift * 6,
-                                  spreadRadius: -3,
-                                  offset: Offset(4 + lift * 3, 0),
-                                ),
-                              ],
+                        child: _TiltBuilder(
+                          source: _individualLight,
+                          transform: _shadowTransform,
+                          lighting: true,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(4),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.30),
+                                    blurRadius: 8 + lift * 6,
+                                    spreadRadius: -3,
+                                    offset: Offset(4 + lift * 3, 0),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                       // Contact shadow painted on the wooden surface.
                       Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _ContactShadowPainter(contact, lift),
+                        child: _TiltBuilder(
+                          source: _individualLight,
+                          transform: _shadowTransform,
+                          lighting: true,
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _ContactShadowPainter(contact, lift),
+                            ),
                           ),
                         ),
                       ),
-                      for (var i = 0; i < faces.length; i++)
-                        Positioned(
-                          left: 0,
-                          top: 0,
-                          width: faceSizes[i].width,
-                          height: faceSizes[i].height,
-                          child: Transform(
-                            alignment: Alignment.topLeft,
-                            transform: matrices[i],
-                            child: faces[i],
+                      Positioned.fill(
+                        child: _RockingTransform(
+                          transform: _rockTransform,
+                          child: _TiltBuilder(
+                            source: _motion?.value,
+                            transform: _bookTransform,
+                            child: RepaintBoundary(
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  for (var i = 0; i < faces.length; i++)
+                                    Positioned(
+                                      left: 0,
+                                      top: 0,
+                                      width: faceSizes[i].width,
+                                      height: faceSizes[i].height,
+                                      child: Transform(
+                                        alignment: Alignment.topLeft,
+                                        transform: matrices[i],
+                                        child: faces[i],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
+                      ),
                     ],
                   ),
                 );
@@ -645,4 +950,97 @@ class _WoodPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WoodPainter oldDelegate) =>
       oldDelegate.top != top;
+}
+
+Matrix4 _wallTransform(Offset tilt) =>
+    Matrix4.translationValues(tilt.dx * 1.2, tilt.dy * .8, 0);
+
+class _TiltBuilder extends StatelessWidget {
+  const _TiltBuilder({
+    required this.transform,
+    required this.child,
+    this.lighting = false,
+    this.source,
+  });
+  final Matrix4 Function(Offset) transform;
+  final Widget child;
+  final bool lighting;
+  final ValueListenable<Offset>? source;
+
+  @override
+  Widget build(BuildContext context) {
+    final ValueListenable<Offset>? tilt =
+        source ??
+        (lighting
+            ? BookParallax.lightOf(context)
+            : BookParallax.maybeOf(context));
+    if (tilt == null) return child;
+    return ValueListenableBuilder<Offset>(
+      valueListenable: tilt,
+      child: child,
+      builder: (context, value, child) =>
+          Transform(transform: transform(value), child: child),
+    );
+  }
+}
+
+class _BookSheen extends StatelessWidget {
+  const _BookSheen({this.source});
+  final ValueListenable<Offset>? source;
+
+  @override
+  Widget build(BuildContext context) {
+    final ValueListenable<Offset>? tilt =
+        source ?? BookParallax.lightOf(context);
+    if (tilt == null) return const SizedBox.shrink();
+    final lampOn = AppScope.of(context).libraryLamp;
+    return CustomPaint(painter: _SheenPainter(tilt, lampOn));
+  }
+}
+
+class _SheenPainter extends CustomPainter {
+  _SheenPainter(this.tilt, this.lampOn) : super(repaint: tilt);
+  final ValueListenable<Offset> tilt;
+  final bool lampOn;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = tilt.value;
+    final strength = math.max(v.dx.abs(), v.dy.abs()).clamp(0.0, 1.0);
+    final alpha = (lampOn ? .045 : .015) + strength * (lampOn ? .16 : .06);
+    final center = (v.dx * .65).clamp(-1.0, 1.0).toDouble();
+    final rect = Offset.zero & size;
+    final color = lampOn ? const Color(0xFFFFE2B0) : const Color(0xFFBBD5FF);
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment(center - .65, -1 + v.dy * .2),
+        end: Alignment(center + .65, 1 + v.dy * .2),
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: alpha),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(rect);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(2)), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SheenPainter oldDelegate) =>
+      oldDelegate.tilt != tilt || oldDelegate.lampOn != lampOn;
+}
+
+class _RockingTransform extends StatelessWidget {
+  const _RockingTransform({required this.transform, required this.child});
+  final Matrix4 Function(Offset) transform;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _RockClock.instance,
+      child: child,
+      builder: (context, child) =>
+          Transform(transform: transform(Offset.zero), child: child),
+    );
+  }
 }

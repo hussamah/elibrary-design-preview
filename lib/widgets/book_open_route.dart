@@ -152,7 +152,13 @@ class _BookOpenTransitionState extends State<_BookOpenTransition> {
     // Restarting from zero at the beginning of opening also reports dismissed.
     // Restore the shelf book only after the closing animation finishes.
     if (status == AnimationStatus.dismissed && (_route?._closing ?? false)) {
+      final wasHidden = BookShelfAnchors.hidden.value == widget.book.id;
       BookShelfAnchors.setHidden(widget.book.id, false);
+      if (wasHidden && !MediaQuery.disableAnimationsOf(context)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          BookShelfAnchors.land(widget.book.id);
+        });
+      }
     }
   }
 

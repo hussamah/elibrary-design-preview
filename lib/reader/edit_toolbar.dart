@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../strings.dart';
 import '../theme.dart';
+import 'reader_accent.dart';
 
 enum FmtAction {
   title,
@@ -563,6 +564,7 @@ class _TxtBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
@@ -571,7 +573,7 @@ class _TxtBtn extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 62, minHeight: 42),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFF2C230) : const Color(0xFF2A2A2E),
+          color: active ? accent : const Color(0xFF2A2A2E),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Center(
@@ -580,7 +582,7 @@ class _TxtBtn extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: T.uiFont,
-              color: active ? const Color(0xFF1B1B1D) : const Color(0xFFE4E4E8),
+              color: active ? ReaderAccent.on(accent) : const Color(0xFFE4E4E8),
               fontWeight: FontWeight.w700,
               fontSize: 13.5,
             ),
@@ -607,6 +609,7 @@ class _IconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     return Tooltip(
       message: tip,
       child: InkWell(
@@ -617,7 +620,7 @@ class _IconBtn extends StatelessWidget {
           width: 44,
           height: 42,
           decoration: BoxDecoration(
-            color: active ? const Color(0xFFF2C230) : const Color(0xFF2A2A2E),
+            color: active ? accent : const Color(0xFF2A2A2E),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Stack(
@@ -626,7 +629,7 @@ class _IconBtn extends StatelessWidget {
               Icon(
                 icon,
                 color: active
-                    ? const Color(0xFF1B1B1D)
+                    ? ReaderAccent.on(accent)
                     : const Color(0xFFE4E4E8),
                 size: 22,
               ),
@@ -637,7 +640,7 @@ class _IconBtn extends StatelessWidget {
                     width: 16,
                     height: 3,
                     decoration: BoxDecoration(
-                      color: accentDot,
+                      color: active ? ReaderAccent.on(accent) : accent,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),

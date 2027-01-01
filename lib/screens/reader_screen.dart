@@ -15,6 +15,7 @@ import '../reader/edit_toolbar.dart';
 import '../reader/fragment_view.dart';
 import '../reader/liquid_highlight.dart';
 import '../reader/highlight_contrast.dart';
+import '../reader/reader_accent.dart';
 import '../reader/inline_images.dart';
 import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
@@ -90,6 +91,8 @@ class _ReaderScreenState extends State<ReaderScreen>
   double _miniPlayerHeight = 58;
   double _fullPlayerHeight = 164;
   double _returnChipHeight = 48;
+  double _topBarHeight = 50;
+  double _scrubberHeight = 50;
   int _layoutRevision = 0;
   (Size, double, int)? _layoutKey;
   List<List<Fragment>>? _layoutPages;
@@ -1019,6 +1022,7 @@ class _ReaderScreenState extends State<ReaderScreen>
       backgroundColor: Colors.transparent,
       builder: (_) => StatefulBuilder(
         builder: (context, setSheet) {
+          final accent = ReaderAccent.of(context);
           const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
           return Container(
             margin: const EdgeInsets.all(10),
@@ -1053,10 +1057,11 @@ class _ReaderScreenState extends State<ReaderScreen>
                           _schedule();
                           setSheet(() {});
                         },
-                        selectedColor: T.sky,
+                        selectedColor: accent,
+                        checkmarkColor: ReaderAccent.on(accent),
                         labelStyle: TextStyle(
                           color: speed == sp
-                              ? const Color(0xFF062033)
+                              ? ReaderAccent.on(accent)
                               : p.chromeText,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1143,253 +1148,283 @@ class _ReaderScreenState extends State<ReaderScreen>
       isDark: palette.isDark,
     );
 
-    return Scaffold(
-      backgroundColor: palette.page,
-      body: Directionality(
-        textDirection: Directionality.of(context),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final wide = box.maxWidth >= 760;
-            final topPad = MediaQuery.paddingOf(context).top;
-            final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final baseTheme = Theme.of(context);
+    final readerAccent = ReaderAccent.of(context);
+    return Theme(
+      data: baseTheme.copyWith(
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: readerAccent,
+          selectionColor: readerAccent.withValues(alpha: .4),
+          selectionHandleColor: readerAccent,
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: palette.page,
+        body: Directionality(
+          textDirection: Directionality.of(context),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final wide = box.maxWidth >= 760;
+              final topPad = MediaQuery.paddingOf(context).top;
+              final bottomPad = MediaQuery.paddingOf(context).bottom;
 
-            final reader = AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              color: palette.page,
-              child: Column(
-                children: [
-                  SizedBox(height: topPad),
-                  if (editMode)
-                    _TopBar(
-                      palette: palette,
-                      // The preview displays the same Alice sample chapter for every book.
-                      title: 'Alice in Wonderland',
-                      editMode: editMode,
-                      s: s,
-                      onBack: () {
-                        if (editMode) {
-                          setState(() {
-                            _editAnchor = null;
-                            _resizeAnchor = null;
-                            editMode = false;
-                            selection = null;
-                            showChrome = false;
-                          });
-                        } else {
-                          Navigator.of(context).maybePop();
-                        }
-                      },
-                      onContents: _contentsSheet,
-                      onDisplay: _displaySheet,
-                      audioPlaying: audioActive && playing,
-                      audioActive: audioActive,
-                      onAudio: () {
-                        if (!audioActive) {
-                          _startAudio();
-                        } else {
-                          setState(() {
-                            playing = !playing;
-                            if (!showChrome) {
-                              _captureAnchor();
-                              showChrome = true;
-                              _playerAnim.forward();
-                            }
-                          });
+              final reader = AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                color: palette.page,
+                child: Column(
+                  children: [
+                    SizedBox(height: topPad),
+                    if (editMode)
+                      _TopBar(
+                        palette: palette,
+                        // The preview displays the same Alice sample chapter for every book.
+                        title: 'Alice in Wonderland',
+                        editMode: editMode,
+                        s: s,
+                        onBack: () {
+                          if (editMode) {
+                            setState(() {
+                              _editAnchor = null;
+                              _resizeAnchor = null;
+                              editMode = false;
+                              selection = null;
+                              showChrome = false;
+                            });
+                          } else {
+                            Navigator.of(context).maybePop();
+                          }
+                        },
+                        onContents: _contentsSheet,
+                        onDisplay: _displaySheet,
+                        audioPlaying: audioActive && playing,
+                        audioActive: audioActive,
+                        onAudio: () {
+                          if (!audioActive) {
+                            _startAudio();
+                          } else {
+                            setState(() {
+                              playing = !playing;
+                              if (!showChrome) {
+                                _captureAnchor();
+                                showChrome = true;
+                                _playerAnim.forward();
+                              }
+                            });
+                            _schedule();
+                          }
+                        },
+                        onEdit: () => setState(() {
+                          _captureAnchor();
+                          editMode = !editMode;
+                          _editAnchor = null;
+                          selection = null;
+                          markerPen = null;
+                          showChrome = false;
+                          if (editMode && audioActive) _stopState();
                           _schedule();
-                        }
-                      },
-                      onEdit: () => setState(() {
-                        _captureAnchor();
-                        editMode = !editMode;
-                        _editAnchor = null;
-                        selection = null;
-                        markerPen = null;
-                        showChrome = false;
-                        if (editMode && audioActive) _stopState();
-                        _schedule();
-                      }),
-                    ),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    wide ? 40 : 0,
-                                    editMode ? 6 : 0,
-                                    wide ? 40 : 0,
-                                    0,
-                                  ),
-                                  child: Center(
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 680,
-                                      ),
-                                      child: LayoutBuilder(
-                                        builder: (context, pb) {
-                                          final size = Size(
-                                            pb.maxWidth,
-                                            pb.maxHeight,
-                                          );
-                                          final metrics = ReaderMetrics(
-                                            pageSize: size,
-                                            fontSize: state.fontSize,
-                                            palette: palette,
-                                          );
-                                          final previousPages = pages;
-                                          pages = _paginated(metrics);
-                                          if (!identical(
-                                                previousPages,
-                                                pages,
-                                              ) &&
-                                              !_navRefreshPending) {
-                                            _navRefreshPending = true;
-                                            WidgetsBinding.instance
-                                                .addPostFrameCallback((_) {
-                                                  _navRefreshPending = false;
-                                                  if (mounted) setState(() {});
-                                                });
-                                          }
-                                          final anchor =
-                                              editMode && _editAnchor != null
-                                              ? _editAnchor
-                                              : _resizeAnchor;
-                                          if (anchor != null) {
-                                            for (
-                                              var pi = 0;
-                                              pi < pages.length;
-                                              pi++
-                                            ) {
-                                              final hit = pages[pi].any(
-                                                (f) =>
-                                                    f.block == anchor.$1 &&
-                                                    (f.block >= blocks.length ||
-                                                        !blocks[f.block]
-                                                            .isText ||
-                                                        (anchor.$2 >= f.start &&
-                                                            anchor.$2 < f.end)),
-                                              );
-                                              if (hit) {
-                                                pageIndex = pi;
-                                                break;
+                        }),
+                      ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      wide ? 40 : 0,
+                                      editMode ? 6 : 0,
+                                      wide ? 40 : 0,
+                                      0,
+                                    ),
+                                    child: Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 680,
+                                        ),
+                                        child: LayoutBuilder(
+                                          builder: (context, pb) {
+                                            final size = Size(
+                                              pb.maxWidth,
+                                              pb.maxHeight,
+                                            );
+                                            final metrics = ReaderMetrics(
+                                              pageSize: size,
+                                              fontSize: state.fontSize,
+                                              palette: palette,
+                                            );
+                                            final previousPages = pages;
+                                            pages = _paginated(metrics);
+                                            if (!identical(
+                                                  previousPages,
+                                                  pages,
+                                                ) &&
+                                                !_navRefreshPending) {
+                                              _navRefreshPending = true;
+                                              WidgetsBinding.instance
+                                                  .addPostFrameCallback((_) {
+                                                    _navRefreshPending = false;
+                                                    if (mounted)
+                                                      setState(() {});
+                                                  });
+                                            }
+                                            final anchor =
+                                                editMode && _editAnchor != null
+                                                ? _editAnchor
+                                                : _resizeAnchor;
+                                            if (anchor != null) {
+                                              for (
+                                                var pi = 0;
+                                                pi < pages.length;
+                                                pi++
+                                              ) {
+                                                final hit = pages[pi].any(
+                                                  (f) =>
+                                                      f.block == anchor.$1 &&
+                                                      (f.block >=
+                                                              blocks.length ||
+                                                          !blocks[f.block]
+                                                              .isText ||
+                                                          (anchor.$2 >=
+                                                                  f.start &&
+                                                              anchor.$2 <
+                                                                  f.end)),
+                                                );
+                                                if (hit) {
+                                                  pageIndex = pi;
+                                                  break;
+                                                }
                                               }
                                             }
-                                          }
-                                          if (pageIndex >= pages.length)
-                                            pageIndex = pages.length - 1;
-                                          final ctx = ReaderPaintContext(
-                                            metrics: metrics,
-                                            palette: palette,
-                                            highlight: hl,
-                                            activeChunk:
-                                                (editMode || !audioActive)
-                                                ? null
-                                                : chunk,
-                                            selection: editMode
-                                                ? selection
-                                                : null,
-                                            editMode: editMode,
-                                            globalWord: _global,
-                                            onWordTap: _onWordTap,
-                                            onReplaceImage: _replaceImage,
-                                            showImageControls:
-                                                showChrome || editMode,
-                                            onContentTap: (position) => _curlKey
-                                                .currentState
-                                                ?.handleContentTap(position),
-                                            onEditWord: _onEditWordTap,
-                                            onEditSelect: _onEditSelect,
-                                            onPlayNote: (note) =>
-                                                unawaited(_playNote(note)),
-                                            onToggleTask: (_) =>
-                                                setState(() {}),
-                                            blocks: blocks,
-                                          );
-                                          final playerInset =
-                                              !editMode && audioActive
-                                              ? (_playerExpanded
-                                                        ? _fullPlayerHeight
-                                                        : _miniPlayerHeight) +
-                                                    8 +
-                                                    (showChrome ? 50 : 0) +
-                                                    ((_returnPage != null ||
-                                                            _showAudioReturn)
-                                                        ? _returnChipHeight
-                                                        : 0)
-                                              : 0.0;
-                                          final highlightTimeline =
-                                              HighlightTimeline(
-                                                starts: _wordStarts,
-                                                ends: _wordEnds,
-                                                position: () {
-                                                  if (_seekingAudio ||
-                                                      !_audioReady) {
-                                                    return _audioSeconds.value;
-                                                  }
-                                                  return _audio
-                                                          .position
-                                                          .inMicroseconds /
-                                                      1000000.0;
-                                                },
-                                                seekGeneration: _seekGeneration,
-                                              );
-                                          final widgets = [
-                                            for (
-                                              var pi = 0;
-                                              pi < pages.length;
-                                              pi++
-                                            )
-                                              PlayerScrollPage(
-                                                key: ValueKey(
-                                                  'player-scroll-$pi',
+                                            if (pageIndex >= pages.length)
+                                              pageIndex = pages.length - 1;
+                                            final ctx = ReaderPaintContext(
+                                              metrics: metrics,
+                                              palette: palette,
+                                              highlight: hl,
+                                              activeChunk:
+                                                  (editMode || !audioActive)
+                                                  ? null
+                                                  : chunk,
+                                              selection: editMode
+                                                  ? selection
+                                                  : null,
+                                              editMode: editMode,
+                                              globalWord: _global,
+                                              onWordTap: _onWordTap,
+                                              onReplaceImage: _replaceImage,
+                                              showImageControls:
+                                                  showChrome || editMode,
+                                              onContentTap: (position) =>
+                                                  _curlKey.currentState
+                                                      ?.handleContentTap(
+                                                        position,
+                                                      ),
+                                              onEditWord: _onEditWordTap,
+                                              onEditSelect: _onEditSelect,
+                                              onPlayNote: (note) =>
+                                                  unawaited(_playNote(note)),
+                                              onToggleTask: (_) =>
+                                                  setState(() {}),
+                                              blocks: blocks,
+                                            );
+                                            final bottomOverlay =
+                                                (audioActive
+                                                    ? (_playerExpanded
+                                                          ? _fullPlayerHeight
+                                                          : _miniPlayerHeight)
+                                                    : 0.0) +
+                                                (showChrome
+                                                    ? _scrubberHeight
+                                                    : 0.0) +
+                                                ((_returnPage != null ||
+                                                        _showAudioReturn)
+                                                    ? _returnChipHeight
+                                                    : 0.0);
+                                            final playerInset =
+                                                !editMode && bottomOverlay > 0
+                                                ? bottomOverlay + 8
+                                                : 0.0;
+                                            final highlightTimeline =
+                                                HighlightTimeline(
+                                                  starts: _wordStarts,
+                                                  ends: _wordEnds,
+                                                  position: () {
+                                                    if (_seekingAudio ||
+                                                        !_audioReady) {
+                                                      return _audioSeconds
+                                                          .value;
+                                                    }
+                                                    return _audio
+                                                            .position
+                                                            .inMicroseconds /
+                                                        1000000.0;
+                                                  },
+                                                  seekGeneration:
+                                                      _seekGeneration,
+                                                );
+                                            final widgets = [
+                                              for (
+                                                var pi = 0;
+                                                pi < pages.length;
+                                                pi++
+                                              )
+                                                PlayerScrollPage(
+                                                  key: ValueKey(
+                                                    'player-scroll-$pi',
+                                                  ),
+                                                  color: palette.page,
+                                                  active: pi == pageIndex,
+                                                  pageNumber: pi,
+                                                  inset: playerInset,
+                                                  topInset:
+                                                      showChrome && !editMode
+                                                      ? _topBarHeight
+                                                      : 0.0,
+                                                  child: _PageSheet(
+                                                    playing: playing,
+                                                    highlightTimeline:
+                                                        highlightTimeline,
+                                                    onPageNumber: _goToPage,
+                                                    palette: palette,
+                                                    fragments: pages[pi],
+                                                    ctx: ctx,
+                                                    blocks: blocks,
+                                                    pageNumber: pi + 1,
+                                                    listenOnly:
+                                                        listenOnly && !editMode,
+                                                  ),
                                                 ),
-                                                color: palette.page,
-                                                active: pi == pageIndex,
-                                                pageNumber: pi,
-                                                inset: playerInset,
-                                                child: _PageSheet(
-                                                  playing: playing,
-                                                  highlightTimeline:
-                                                      highlightTimeline,
-                                                  onPageNumber: _goToPage,
-                                                  palette: palette,
-                                                  fragments: pages[pi],
-                                                  ctx: ctx,
-                                                  blocks: blocks,
-                                                  pageNumber: pi + 1,
-                                                  listenOnly:
-                                                      listenOnly && !editMode,
-                                                ),
+                                            ];
+                                            return TweenAnimationBuilder<
+                                              double
+                                            >(
+                                              key: ValueKey(_jumpGeneration),
+                                              tween: Tween<double>(
+                                                begin: _jumpGeneration == 0
+                                                    ? 1.0
+                                                    : 0.0,
+                                                end: 1.0,
                                               ),
-                                          ];
-                                          return TweenAnimationBuilder<double>(
-                                            key: ValueKey(_jumpGeneration),
-                                            tween: Tween<double>(
-                                              begin: _jumpGeneration == 0
-                                                  ? 1.0
-                                                  : 0.0,
-                                              end: 1.0,
-                                            ),
-                                            duration: const Duration(
-                                              milliseconds: 240,
-                                            ),
-                                            builder: (context, value, child) =>
-                                                Opacity(
-                                                  opacity: value,
-                                                  child: child,
-                                                ),
-                                            child: PageCurlView(
-                                              key: _curlKey,
-                                              pages: widgets,
-                                              index: pageIndex,
-                                              backColor: palette.backPage,
-                                              radius: 0,
-                                              enabled: !editMode,
-                                              onIndexChanged: (i) =>
-                                                  setState(() {
+                                              duration: const Duration(
+                                                milliseconds: 240,
+                                              ),
+                                              builder:
+                                                  (context, value, child) =>
+                                                      Opacity(
+                                                        opacity: value,
+                                                        child: child,
+                                                      ),
+                                              child: PageCurlView(
+                                                key: _curlKey,
+                                                pages: widgets,
+                                                index: pageIndex,
+                                                backColor: palette.backPage,
+                                                radius: 0,
+                                                enabled: !editMode,
+                                                onIndexChanged: (i) => setState(
+                                                  () {
                                                     pageIndex = i;
                                                     _resizeAnchor = null;
                                                     final automatic =
@@ -1409,278 +1444,294 @@ class _ReaderScreenState extends State<ReaderScreen>
                                                             },
                                                           );
                                                     }
-                                                  }),
-                                              onTapCenter: () {
-                                                if (!editMode)
-                                                  _setChrome(!showChrome);
-                                              },
-                                            ),
-                                          );
-                                        },
+                                                  },
+                                                ),
+                                                onTapCenter: () {
+                                                  if (!editMode)
+                                                    _setChrome(!showChrome);
+                                                },
+                                              ),
+                                            );
+                                          },
+                                        ),
                                       ),
                                     ),
                                   ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (editMode)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: bottomPad),
+                        child: _toolbar(s, Axis.horizontal),
+                      ),
+                    if (!editMode) SizedBox(height: bottomPad),
+                  ],
+                ),
+              );
+              final navigation = pages.isEmpty
+                  ? (const <NavPage>[], const <int>[])
+                  : _navigationData();
+              final chrome = showChrome && !editMode;
+              return Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) {
+                  _chromePointers.add(e.pointer);
+                  _chromeTimer?.cancel();
+                  _restartPlayerCollapseTimer();
+                },
+                onPointerMove: (e) {
+                  if (_playerExpanded) _restartPlayerCollapseTimer();
+                },
+                onPointerUp: (e) {
+                  _chromePointers.remove(e.pointer);
+                  _restartChromeTimer();
+                  _restartPlayerCollapseTimer();
+                },
+                onPointerCancel: (e) {
+                  _chromePointers.remove(e.pointer);
+                  _restartChromeTimer();
+                  _restartPlayerCollapseTimer();
+                },
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: reader),
+                    if (!editMode)
+                      Positioned(
+                        top: topPad,
+                        left: 0,
+                        right: 0,
+                        child: _chromeTransition(
+                          visible: chrome,
+                          offset: const Offset(0, -1),
+                          child: MeasureSize(
+                            onChange: (size) => _measured(
+                              _topBarHeight,
+                              size.height,
+                              (v) => _topBarHeight = v,
+                            ),
+                            child: Material(
+                              color: palette.page.withValues(alpha: .97),
+                              elevation: 3,
+                              child: _TopBar(
+                                palette: palette,
+                                // The preview displays the same Alice sample chapter for every book.
+                                title: 'Alice in Wonderland',
+                                editMode: editMode,
+                                s: s,
+                                onBack: () {
+                                  if (editMode) {
+                                    setState(() {
+                                      _editAnchor = null;
+                                      _resizeAnchor = null;
+                                      editMode = false;
+                                      selection = null;
+                                      showChrome = false;
+                                    });
+                                  } else {
+                                    Navigator.of(context).maybePop();
+                                  }
+                                },
+                                onContents: _contentsSheet,
+                                onDisplay: _displaySheet,
+                                audioPlaying: audioActive && playing,
+                                audioActive: audioActive,
+                                onAudio: () {
+                                  if (!audioActive) {
+                                    _startAudio();
+                                  } else {
+                                    setState(() {
+                                      playing = !playing;
+                                      if (!showChrome) {
+                                        _captureAnchor();
+                                        showChrome = true;
+                                        _playerAnim.forward();
+                                      }
+                                    });
+                                    _schedule();
+                                  }
+                                },
+                                onEdit: () => setState(() {
+                                  _captureAnchor();
+                                  editMode = !editMode;
+                                  _editAnchor = null;
+                                  selection = null;
+                                  markerPen = null;
+                                  showChrome = false;
+                                  if (editMode && audioActive) _stopState();
+                                  _schedule();
+                                }),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!editMode)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: bottomPad),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_returnPage != null || _showAudioReturn)
+                                MeasureSize(
+                                  onChange: (size) => _measured(
+                                    _returnChipHeight,
+                                    size.height,
+                                    (v) => _returnChipHeight = v,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Material(
+                                      color: palette.chrome,
+                                      elevation: 3,
+                                      shape: StadiumBorder(
+                                        side: BorderSide(color: palette.rule),
+                                      ),
+                                      child: InkWell(
+                                        key: const ValueKey('return-to-page'),
+                                        customBorder: const StadiumBorder(),
+                                        onTap: _returnFromJump,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 9,
+                                          ),
+                                          child: Text(
+                                            _showAudioReturn
+                                                ? (state.isAr
+                                                      ? 'ارجع لمكان الصوت'
+                                                      : 'Back to audio')
+                                                : state.isAr
+                                                ? 'رجوع للصفحة ${_returnPage! + 1}'
+                                                : 'Back to page ${_returnPage! + 1}',
+                                            style: TextStyle(
+                                              color: palette.chromeText,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                              ValueListenableBuilder<int?>(
+                                valueListenable: _scrubPreview,
+                                builder: (context, preview, _) {
+                                  if (preview == null || pages.isEmpty)
+                                    return const SizedBox.shrink();
+                                  final f = pages.length <= 1
+                                      ? 0.0
+                                      : preview / (pages.length - 1);
+                                  return Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      0,
+                                      12,
+                                      10,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment(f * 2 - 1, 0),
+                                      child: IgnorePointer(
+                                        child: PagePreviewBubble(
+                                          index: preview,
+                                          pages: navigation.$1,
+                                          palette: palette,
+                                          ar: state.isAr,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              _chromeTransition(
+                                visible: chrome,
+                                offset: const Offset(0, 1),
+                                child: MeasureSize(
+                                  onChange: (size) => _measured(
+                                    _scrubberHeight,
+                                    size.height,
+                                    (v) => _scrubberHeight = v,
+                                  ),
+                                  child: PageScrubber(
+                                    index: pageIndex,
+                                    pages: navigation.$1,
+                                    chapters: navigation.$2,
+                                    palette: palette,
+                                    ar: state.isAr,
+                                    onJump: _jumpTo,
+                                    onGoTo: _goToPage,
+                                    onPreview: (v) => _scrubPreview.value = v,
+                                  ),
+                                ),
+                              ),
+                              AnimatedBuilder(
+                                animation: _audioSeconds,
+                                builder: (context, _) => AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 260),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, anim) =>
+                                      FadeTransition(
+                                        opacity: anim,
+                                        child: SizeTransition(
+                                          sizeFactor: anim,
+                                          alignment: Alignment.bottomCenter,
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: !audioActive
+                                      ? const SizedBox.shrink(
+                                          key: ValueKey('audio-hidden'),
+                                        )
+                                      : _playerExpanded
+                                      ? MeasureSize(
+                                          key: const ValueKey('audio-full'),
+                                          onChange: (size) => _measured(
+                                            _fullPlayerHeight,
+                                            size.height,
+                                            (v) => _fullPlayerHeight = v,
+                                          ),
+                                          child: _fullPlayer(palette, s),
+                                        )
+                                      : MeasureSize(
+                                          key: const ValueKey('audio-mini'),
+                                          onChange: (size) => _measured(
+                                            _miniPlayerHeight,
+                                            size.height,
+                                            (v) => _miniPlayerHeight = v,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 4,
+                                              bottom: 12,
+                                            ),
+                                            child: _miniPlayer(
+                                              palette,
+                                              state.isAr,
+                                            ),
+                                          ),
+                                        ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  if (editMode)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: bottomPad),
-                      child: _toolbar(s, Axis.horizontal),
-                    ),
-                  if (!editMode) SizedBox(height: bottomPad),
-                ],
-              ),
-            );
-            final navigation = pages.isEmpty
-                ? (const <NavPage>[], const <int>[])
-                : _navigationData();
-            final chrome = showChrome && !editMode;
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (e) {
-                _chromePointers.add(e.pointer);
-                _chromeTimer?.cancel();
-                _restartPlayerCollapseTimer();
-              },
-              onPointerMove: (e) {
-                if (_playerExpanded) _restartPlayerCollapseTimer();
-              },
-              onPointerUp: (e) {
-                _chromePointers.remove(e.pointer);
-                _restartChromeTimer();
-                _restartPlayerCollapseTimer();
-              },
-              onPointerCancel: (e) {
-                _chromePointers.remove(e.pointer);
-                _restartChromeTimer();
-                _restartPlayerCollapseTimer();
-              },
-              child: Stack(
-                children: [
-                  Positioned.fill(child: reader),
-                  if (!editMode)
-                    Positioned(
-                      top: topPad,
-                      left: 0,
-                      right: 0,
-                      child: _chromeTransition(
-                        visible: chrome,
-                        offset: const Offset(0, -1),
-                        child: Material(
-                          color: palette.page.withValues(alpha: .97),
-                          elevation: 3,
-                          child: _TopBar(
-                            palette: palette,
-                            // The preview displays the same Alice sample chapter for every book.
-                            title: 'Alice in Wonderland',
-                            editMode: editMode,
-                            s: s,
-                            onBack: () {
-                              if (editMode) {
-                                setState(() {
-                                  _editAnchor = null;
-                                  _resizeAnchor = null;
-                                  editMode = false;
-                                  selection = null;
-                                  showChrome = false;
-                                });
-                              } else {
-                                Navigator.of(context).maybePop();
-                              }
-                            },
-                            onContents: _contentsSheet,
-                            onDisplay: _displaySheet,
-                            audioPlaying: audioActive && playing,
-                            audioActive: audioActive,
-                            onAudio: () {
-                              if (!audioActive) {
-                                _startAudio();
-                              } else {
-                                setState(() {
-                                  playing = !playing;
-                                  if (!showChrome) {
-                                    _captureAnchor();
-                                    showChrome = true;
-                                    _playerAnim.forward();
-                                  }
-                                });
-                                _schedule();
-                              }
-                            },
-                            onEdit: () => setState(() {
-                              _captureAnchor();
-                              editMode = !editMode;
-                              _editAnchor = null;
-                              selection = null;
-                              markerPen = null;
-                              showChrome = false;
-                              if (editMode && audioActive) _stopState();
-                              _schedule();
-                            }),
-                          ),
-                        ),
                       ),
-                    ),
-                  if (!editMode)
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: bottomPad),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_returnPage != null || _showAudioReturn)
-                              MeasureSize(
-                                onChange: (size) => _measured(
-                                  _returnChipHeight,
-                                  size.height,
-                                  (v) => _returnChipHeight = v,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Material(
-                                    color: palette.chrome,
-                                    elevation: 3,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(color: palette.rule),
-                                    ),
-                                    child: InkWell(
-                                      key: const ValueKey('return-to-page'),
-                                      customBorder: const StadiumBorder(),
-                                      onTap: _returnFromJump,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 9,
-                                        ),
-                                        child: Text(
-                                          _showAudioReturn
-                                              ? (state.isAr
-                                                    ? 'ارجع لمكان الصوت'
-                                                    : 'Back to audio')
-                                              : state.isAr
-                                              ? 'رجوع للصفحة ${_returnPage! + 1}'
-                                              : 'Back to page ${_returnPage! + 1}',
-                                          style: TextStyle(
-                                            color: palette.chromeText,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                            ValueListenableBuilder<int?>(
-                              valueListenable: _scrubPreview,
-                              builder: (context, preview, _) {
-                                if (preview == null || pages.isEmpty)
-                                  return const SizedBox.shrink();
-                                final f = pages.length <= 1
-                                    ? 0.0
-                                    : preview / (pages.length - 1);
-                                return Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    0,
-                                    12,
-                                    10,
-                                  ),
-                                  child: Align(
-                                    alignment: Alignment(f * 2 - 1, 0),
-                                    child: IgnorePointer(
-                                      child: PagePreviewBubble(
-                                        index: preview,
-                                        pages: navigation.$1,
-                                        palette: palette,
-                                        ar: state.isAr,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            _chromeTransition(
-                              visible: chrome,
-                              offset: const Offset(0, 1),
-                              child: PageScrubber(
-                                index: pageIndex,
-                                pages: navigation.$1,
-                                chapters: navigation.$2,
-                                palette: palette,
-                                ar: state.isAr,
-                                onJump: _jumpTo,
-                                onGoTo: _goToPage,
-                                onPreview: (v) => _scrubPreview.value = v,
-                              ),
-                            ),
-                            AnimatedBuilder(
-                              animation: _audioSeconds,
-                              builder: (context, _) => AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 260),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                transitionBuilder: (child, anim) =>
-                                    FadeTransition(
-                                      opacity: anim,
-                                      child: SizeTransition(
-                                        sizeFactor: anim,
-                                        alignment: Alignment.bottomCenter,
-                                        child: child,
-                                      ),
-                                    ),
-                                child: !audioActive
-                                    ? const SizedBox.shrink(
-                                        key: ValueKey('audio-hidden'),
-                                      )
-                                    : _playerExpanded
-                                    ? MeasureSize(
-                                        key: const ValueKey('audio-full'),
-                                        onChange: (size) => _measured(
-                                          _fullPlayerHeight,
-                                          size.height,
-                                          (v) => _fullPlayerHeight = v,
-                                        ),
-                                        child: _fullPlayer(palette, s),
-                                      )
-                                    : MeasureSize(
-                                        key: const ValueKey('audio-mini'),
-                                        onChange: (size) => _measured(
-                                          _miniPlayerHeight,
-                                          size.height,
-                                          (v) => _miniPlayerHeight = v,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 4,
-                                            bottom: 12,
-                                          ),
-                                          child: _miniPlayer(
-                                            palette,
-                                            state.isAr,
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1711,6 +1762,7 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   Widget _miniPlayer(ReadPalette p, bool ar) {
+    final accent = ReaderAccent.of(context);
     final progress = (_audioSeconds.value / _audioDuration).clamp(0.0, 1.0);
     final fg = p.isDark ? const Color(0xFF1B1B1D) : Colors.white;
     return Material(
@@ -1767,7 +1819,7 @@ class _ReaderScreenState extends State<ReaderScreen>
                               child: CircularProgressIndicator(
                                 value: progress,
                                 strokeWidth: 2.3,
-                                color: T.amber,
+                                color: accent,
                                 backgroundColor: fg.withValues(alpha: .2),
                               ),
                             ),
@@ -2031,6 +2083,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     final c = palette.text;
     final compact = IconButton.styleFrom(
       minimumSize: const Size(44, 44),
@@ -2048,7 +2101,7 @@ class _TopBar extends StatelessWidget {
             tooltip: editMode ? s.editDone : null,
             icon: Icon(
               editMode ? Icons.check_rounded : Icons.arrow_back_rounded,
-              color: editMode ? const Color(0xFF3DAA6D) : c,
+              color: editMode ? accent : c,
             ),
           ),
           Expanded(
@@ -2099,7 +2152,7 @@ class _TopBar extends StatelessWidget {
             tooltip: s.editText,
             icon: Icon(
               editMode ? Icons.edit_off_rounded : Icons.edit_rounded,
-              color: editMode ? T.amber : c,
+              color: editMode ? accent : c,
             ),
           ),
           if (!editMode)
@@ -2113,17 +2166,10 @@ class _TopBar extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: audioPlaying
-                      ? (palette.isDark ? T.amber : const Color(0xFF2B2118))
-                      : Colors.transparent,
+                  color: audioPlaying ? accent : accent.withValues(alpha: 0),
                   shape: BoxShape.circle,
                   border: audioActive && !audioPlaying
-                      ? Border.all(
-                          color: palette.isDark
-                              ? T.amber
-                              : const Color(0xFF2B2118),
-                          width: 1.5,
-                        )
+                      ? Border.all(color: accent, width: 1.5)
                       : null,
                 ),
                 child: Icon(
@@ -2131,11 +2177,7 @@ class _TopBar extends StatelessWidget {
                       ? Icons.headphones_rounded
                       : Icons.headphones_outlined,
                   size: 23,
-                  color: audioPlaying
-                      ? (palette.isDark
-                            ? const Color(0xFF1B1B1D)
-                            : Colors.white)
-                      : c,
+                  color: audioPlaying ? ReaderAccent.on(accent) : c,
                 ),
               ),
             ),
@@ -2195,6 +2237,7 @@ class _Player extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     final p = palette;
     final total = audioDuration;
     final pos = total * progress;
@@ -2229,13 +2272,10 @@ class _Player extends StatelessWidget {
                         child: SliderTheme(
                           data: SliderThemeData(
                             trackHeight: 4,
-                            activeTrackColor: p.isDark
-                                ? T.amber
-                                : const Color(0xFF3B2C1E),
+                            activeTrackColor: accent,
                             inactiveTrackColor: p.rule,
-                            thumbColor: p.isDark
-                                ? T.amber
-                                : const Color(0xFF3B2C1E),
+                            thumbColor: accent,
+                            overlayColor: accent.withValues(alpha: .18),
                             thumbShape: const RoundSliderThumbShape(
                               enabledThumbRadius: 7,
                             ),
@@ -2295,7 +2335,7 @@ class _Player extends StatelessWidget {
                             ? Icons.visibility_rounded
                             : Icons.headphones_rounded,
                         onTap: onListenOnly,
-                        color: listenOnly ? T.sky : p.chromeText,
+                        color: listenOnly ? accent : p.chromeText,
                         tip: s.listenOnly,
                       ),
                       _PBtn(
@@ -2311,7 +2351,7 @@ class _Player extends StatelessWidget {
                           height: 56,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: p.isDark ? T.amber : const Color(0xFF2B2118),
+                            color: accent,
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.25),
@@ -2324,9 +2364,7 @@ class _Player extends StatelessWidget {
                             playing
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
-                            color: p.isDark
-                                ? const Color(0xFF1B1B1D)
-                                : Colors.white,
+                            color: ReaderAccent.on(accent),
                             size: 32,
                           ),
                         ),
@@ -2455,6 +2493,7 @@ class _DisplaySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     final state = AppScope.of(context);
     final s = S.of(state);
     final p = ReadPalette.of(state.readTheme);
@@ -2547,15 +2586,15 @@ class _DisplaySheet extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: state.highlightIndex == i
-                              ? T.skyDeep
+                              ? accent
                               : Colors.black.withValues(alpha: 0.08),
                           width: state.highlightIndex == i ? 3 : 1,
                         ),
                       ),
                       child: state.highlightIndex == i
-                          ? const Icon(
+                          ? Icon(
                               Icons.check_rounded,
-                              color: Color(0xFF1E1A14),
+                              color: ReaderAccent.on(highlightColors[i].color),
                               size: 22,
                             )
                           : null,
@@ -2598,7 +2637,8 @@ class _DisplaySheet extends StatelessWidget {
                   min: 14,
                   max: 30,
                   divisions: 16,
-                  activeColor: T.skyDeep,
+                  activeColor: accent,
+                  thumbColor: accent,
                   onChanged: state.setFontSize,
                 ),
               ),
@@ -2634,6 +2674,7 @@ class _ThemeChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = ReaderAccent.of(context);
     final rp = ReadPalette.of(theme);
     return GestureDetector(
       onTap: onTap,
@@ -2646,7 +2687,7 @@ class _ThemeChoice extends StatelessWidget {
               color: rp.page,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? T.skyDeep : rp.rule,
+                color: selected ? accent : rp.rule,
                 width: selected ? 2.5 : 1,
               ),
             ),

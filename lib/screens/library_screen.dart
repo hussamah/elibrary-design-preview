@@ -16,6 +16,8 @@ import '../widgets/add_pdf_sheet.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_open_route.dart';
 import '../widgets/shelf.dart';
+import '../widgets/book_parallax.dart';
+import '../widgets/library_lamp.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -161,166 +163,247 @@ class _LibraryScreenState extends State<LibraryScreen> {
           rows.add(books.sublist(i, (i + perShelf).clamp(0, books.length)));
         }
 
-        return Stack(
-          children: [
-            // Background: navy with a soft vignette and faint wall texture.
-            const Positioned.fill(child: _NavyWall()),
-            Positioned(
-              top:
-                  math.max(
-                    MediaQuery.paddingOf(context).top,
-                    MediaQuery.viewPaddingOf(context).top,
-                  ) +
-                  72,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(child: const SizedBox(height: 6)),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.myLibrary,
-                                      style: const TextStyle(
-                                        fontSize: 30,
-                                        fontWeight: FontWeight.w800,
-                                        color: T.textOnNavy,
-                                        height: 1.15,
-                                      ),
-                                    ),
-                                    Text(
-                                      s.booksCount(state.books.length),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: T.mutedOnNavy,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              _RoundIcon(
-                                icon: _searching
-                                    ? Icons.close_rounded
-                                    : Icons.search_rounded,
-                                tooltip: s.search,
-                                onTap: () => setState(() {
-                                  _searching = !_searching;
-                                  if (!_searching) {
-                                    _query = '';
-                                    _searchCtrl.clear();
-                                  }
-                                }),
-                              ),
-                              const SizedBox(width: 10),
-                              const _OwlBadge(),
-                            ],
-                          ),
-                        ),
+        return BookParallax(
+          child: Stack(
+            children: [
+              // Background: navy with a soft vignette and faint wall texture.
+              Positioned.fill(
+                child: Builder(
+                  builder: (context) {
+                    final tilt = BookParallax.maybeOf(context)!;
+                    return ValueListenableBuilder<Offset>(
+                      valueListenable: tilt,
+                      child: const RepaintBoundary(child: _NavyWall()),
+                      builder: (context, value, child) => Transform.translate(
+                        offset: Offset(-value.dx * 2, -value.dy * 1.5),
+                        child: Transform.scale(scale: 1.02, child: child),
                       ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            child: _searching
-                                ? _SearchField(
-                                    key: const ValueKey('search'),
-                                    controller: _searchCtrl,
-                                    hint: s.searchHint,
-                                    onChanged: (v) =>
-                                        setState(() => _query = v),
-                                    onClose: () => setState(() {
-                                      _searching = false;
-                                      _query = '';
-                                      _searchCtrl.clear();
-                                    }),
-                                  )
-                                : SingleChildScrollView(
-                                    key: const ValueKey('chips'),
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
+                    );
+                  },
+                ),
+              ),
+              const Positioned.fill(child: LibraryLampGlow()),
+              Positioned(
+                top:
+                    math.max(
+                      MediaQuery.paddingOf(context).top,
+                      MediaQuery.viewPaddingOf(context).top,
+                    ) +
+                    60,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverAppBar(
+                          primary: false,
+                          automaticallyImplyLeading: false,
+                          floating: true,
+                          snap: !MediaQuery.disableAnimationsOf(context),
+                          pinned: false,
+                          elevation: 0,
+                          scrolledUnderElevation: 0,
+                          backgroundColor: T.navy,
+                          surfaceTintColor: Colors.transparent,
+                          toolbarHeight: _searching ? 80 : 76,
+                          flexibleSpace: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsetsDirectional.fromSTEB(
+                                          0,
+                                          0,
+                                          6,
+                                          4,
+                                        ),
+                                    child: Column(
                                       children: [
-                                        for (var i = 0; i < 4; i++)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsetsDirectional.only(
-                                                  end: 8,
+                                        SizedBox(
+                                          height: 36,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text.rich(
+                                                  TextSpan(
+                                                    children: [
+                                                      TextSpan(
+                                                        text: s.myLibrary,
+                                                        style: const TextStyle(
+                                                          fontSize: 19,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: T.textOnNavy,
+                                                        ),
+                                                      ),
+                                                      TextSpan(
+                                                        text:
+                                                            ' · ' +
+                                                            s.booksCount(
+                                                              state
+                                                                  .books
+                                                                  .length,
+                                                            ),
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          color: T.mutedOnNavy,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
-                                            child: _Chip(
-                                              label:
-                                                  '${labels[i]} (${counts[i]})',
-                                              selected: _filter == i,
-                                              onTap: () =>
-                                                  setState(() => _filter = i),
-                                            ),
+                                              ),
+                                              _RoundIcon(
+                                                icon: _searching
+                                                    ? Icons.close_rounded
+                                                    : Icons.search_rounded,
+                                                tooltip: s.search,
+                                                onTap: () => setState(() {
+                                                  _searching = !_searching;
+                                                  if (!_searching) {
+                                                    _query = '';
+                                                    _searchCtrl.clear();
+                                                  }
+                                                }),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              const _OwlBadge(),
+                                            ],
                                           ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: _searching ? 36 : 32,
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 220,
+                                            ),
+                                            child: _searching
+                                                ? _SearchField(
+                                                    key: const ValueKey(
+                                                      'search',
+                                                    ),
+                                                    controller: _searchCtrl,
+                                                    hint: s.searchHint,
+                                                    onChanged: (v) => setState(
+                                                      () => _query = v,
+                                                    ),
+                                                    onClose: () => setState(() {
+                                                      _searching = false;
+                                                      _query = '';
+                                                      _searchCtrl.clear();
+                                                    }),
+                                                  )
+                                                : SingleChildScrollView(
+                                                    key: const ValueKey(
+                                                      'chips',
+                                                    ),
+                                                    scrollDirection:
+                                                        Axis.horizontal,
+                                                    child: Row(
+                                                      children: [
+                                                        for (
+                                                          var i = 0;
+                                                          i < 4;
+                                                          i++
+                                                        )
+                                                          Padding(
+                                                            padding:
+                                                                const EdgeInsetsDirectional.only(
+                                                                  end: 8,
+                                                                ),
+                                                            child: _Chip(
+                                                              label:
+                                                                  '${labels[i]} (${counts[i]})',
+                                                              selected:
+                                                                  _filter == i,
+                                                              onTap: () =>
+                                                                  setState(
+                                                                    () =>
+                                                                        _filter =
+                                                                            i,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
+                                ),
+                                const SizedBox(width: 56, child: LibraryLamp()),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      if (rows.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Center(
-                              child: Text(
-                                s.noResults,
-                                style: const TextStyle(
-                                  color: T.mutedOnNavy,
-                                  fontSize: 16,
+                        if (rows.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.all(40),
+                              child: Center(
+                                child: Text(
+                                  s.noResults,
+                                  style: const TextStyle(
+                                    color: T.mutedOnNavy,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      SliverList.builder(
-                        itemCount: rows.length + (rows.isEmpty ? 0 : 1),
-                        itemBuilder: (context, i) {
-                          if (i == rows.length) {
-                            // empty shelf below for depth
-                            return const Padding(
-                              padding: EdgeInsets.only(top: 70),
-                              child: WoodPlank(),
+                        SliverList.builder(
+                          itemCount: rows.length + (rows.isEmpty ? 0 : 1),
+                          itemBuilder: (context, i) {
+                            if (i == rows.length) {
+                              // empty shelf below for depth
+                              return const Padding(
+                                padding: EdgeInsets.only(top: 70),
+                                child: WoodPlank(),
+                              );
+                            }
+                            return Padding(
+                              padding: EdgeInsets.only(top: i == 0 ? 2 : 22),
+                              child: ShelfRow(
+                                topReduction: i == 0 ? 28 : 0,
+                                books: rows[i],
+                                bookWidth: bookW,
+                                bookHeight: bookH,
+                                seed: i,
+                                onTap: _open,
+                                onLongPress: _bookMenu,
+                              ),
                             );
-                          }
-                          return Padding(
-                            padding: EdgeInsets.only(top: i == 0 ? 14 : 22),
-                            child: ShelfRow(
-                              books: rows[i],
-                              bookWidth: bookW,
-                              bookHeight: bookH,
-                              seed: i,
-                              onTap: _open,
-                              onLongPress: _bookMenu,
-                            ),
-                          );
-                        },
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                    ],
+                          },
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              right: 18,
-              bottom: 22 + MediaQuery.paddingOf(context).bottom,
-              child: _Fab(onTap: _addSheet, label: s.addBook),
-            ),
-          ],
+              const Positioned.fill(child: LibraryLampGlow(foreground: true)),
+              Positioned(
+                right: 18,
+                bottom: 22 + MediaQuery.paddingOf(context).bottom,
+                child: _Fab(onTap: _addSheet, label: s.addBook),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -365,8 +448,8 @@ class _OwlBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 50,
-      height: 50,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const LinearGradient(
@@ -385,7 +468,7 @@ class _OwlBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: const Center(child: Text('🦉', style: TextStyle(fontSize: 26))),
+      child: const Center(child: Text('🦉', style: TextStyle(fontSize: 18))),
     );
   }
 }
@@ -410,7 +493,7 @@ class _Chip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          height: 40,
+          height: 32,
           padding: const EdgeInsets.symmetric(horizontal: 11),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -430,7 +513,7 @@ class _Chip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 12.5,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected
                   ? const Color(0xFF062033)
@@ -454,10 +537,15 @@ class _RoundIcon extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
-      icon: Icon(icon, color: const Color(0xFFC3CDD8)),
+      icon: Icon(icon, size: 18, color: const Color(0xFFC3CDD8)),
       style: IconButton.styleFrom(
         backgroundColor: T.navyChip,
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size(32, 32),
+        maximumSize: const Size(32, 32),
+        fixedSize: const Size(32, 32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
         side: const BorderSide(color: T.navyLine),
       ),
     );
@@ -480,7 +568,7 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 46,
+      height: 36,
       decoration: BoxDecoration(
         color: T.navyChip,
         borderRadius: BorderRadius.circular(23),
@@ -507,6 +595,8 @@ class _SearchField extends StatelessWidget {
             ),
           ),
           IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
             onPressed: onClose,
             icon: const Icon(Icons.close_rounded, color: T.mutedOnNavy),
           ),
@@ -523,38 +613,42 @@ class _Fab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF8CCBF7), T.skyDeep],
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF8CCBF7), T.skyDeep],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: T.sky.withValues(alpha: 0.45),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: T.sky.withValues(alpha: 0.45),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.layers_rounded,
-            color: Color(0xFF062033),
-            size: 26,
+            child: const Icon(
+              Icons.add_rounded,
+              color: Color(0xFF062033),
+              size: 32,
+            ),
           ),
         ),
       ),

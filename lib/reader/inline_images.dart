@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../theme.dart';
+import 'reader_accent.dart';
 
 class InlineImage {
   const InlineImage(this.path, this.ar, this.en);
@@ -190,7 +191,9 @@ Future<int?> showReplaceImageSheet(BuildContext context, int current) {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: selected ? T.skyDeep : Colors.transparent,
+                              color: selected
+                                  ? ReaderAccent.of(sheetContext)
+                                  : Colors.transparent,
                               width: 2.5,
                             ),
                           ),

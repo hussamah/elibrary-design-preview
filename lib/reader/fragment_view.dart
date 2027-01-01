@@ -7,6 +7,8 @@ import 'edit_selection.dart';
 import 'content.dart';
 import 'layout.dart';
 import 'liquid_highlight.dart';
+import 'reader_accent.dart';
+import 'highlight_contrast.dart';
 
 /// Context shared by all fragments for painting and interaction.
 class ReaderPaintContext {
@@ -158,6 +160,7 @@ class _FragmentViewState extends State<FragmentView> {
       );
     }
 
+    final accent = ReaderAccent.of(context);
     final spans = <InlineSpan>[];
     final ranges = <int, (int, int)>{};
     var offset = 0;
@@ -176,7 +179,7 @@ class _FragmentViewState extends State<FragmentView> {
           g <= ctx.selection!.$2;
       Color? bg = ws.marker;
       if (isSel && ws.marker == null)
-        bg = const Color(0xFF5AA9E6).withValues(alpha: p.isDark ? 0.55 : 0.40);
+        bg = accent.withValues(alpha: p.isDark ? 0.80 : 0.55);
       var style = blockStyle(b, m, p, ws: ws);
       if (bg != null) {
         // keep text readable on dark backgrounds
@@ -193,8 +196,13 @@ class _FragmentViewState extends State<FragmentView> {
         ];
         style = style.copyWith(
           decoration: TextDecoration.combine(decorations),
-          decorationColor: const Color(0xFF1769AA),
+          decorationColor: accent,
           decorationThickness: 2,
+        );
+      }
+      if (isSel && ws.marker == null && bg != null) {
+        style = style.copyWith(
+          color: highlightTextColor(Color.alphaBlend(bg, p.page)),
         );
       }
       TapGestureRecognizer? rec;

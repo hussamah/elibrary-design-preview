@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'reader/reader_accent.dart';
 
 enum BookStatus { reading, next, finished }
 
@@ -162,6 +163,20 @@ class AppState extends ChangeNotifier {
 
   ReadTheme readTheme = ReadTheme.sepia;
   int highlightIndex = 0;
+  final accent = ReaderAccentController();
+  bool bookTilt = true;
+  bool libraryLamp = true;
+
+  void setBookTilt(bool value) {
+    bookTilt = value;
+    notifyListeners();
+  }
+
+  void toggleLibraryLamp() {
+    libraryLamp = !libraryLamp;
+    notifyListeners();
+  }
+
   double fontSize = 19;
 
   late final List<Book> books = _seed();
@@ -178,7 +193,14 @@ class AppState extends ChangeNotifier {
 
   void setHighlight(int i) {
     highlightIndex = i;
+    accent.animateTo(highlightColors[i].color);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    accent.dispose();
+    super.dispose();
   }
 
   void setFontSize(double s) {

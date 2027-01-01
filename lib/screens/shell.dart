@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../reader/reader_accent.dart';
 import 'library_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -32,11 +33,6 @@ class _ShellState extends State<Shell> {
               child: switch (_tab) {
                 0 => const LibraryScreen(key: ValueKey('lib')),
                 1 => _SimpleTab(
-                  key: const ValueKey('add'),
-                  title: s.add,
-                  icon: Icons.add_circle_outline_rounded,
-                ),
-                2 => _SimpleTab(
                   key: const ValueKey('stats'),
                   title: s.stats,
                   icon: Icons.insights_rounded,
@@ -51,13 +47,13 @@ class _ShellState extends State<Shell> {
                   MediaQuery.paddingOf(context).top,
                   MediaQuery.viewPaddingOf(context).top,
                 ) +
-                10,
+                6,
             left: 0,
             right: 0,
             child: Center(
               child: _TopNav(
                 index: _tab,
-                labels: [s.library, s.add, s.stats, s.more],
+                labels: [s.library, s.stats, s.more],
                 onChanged: (i) => setState(() => _tab = i),
               ),
             ),
@@ -86,7 +82,7 @@ class _TopNav extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(3),
           constraints: BoxConstraints(maxWidth: w - 24),
           decoration: BoxDecoration(
             color: const Color(0xFF16202C).withValues(alpha: 0.78),
@@ -114,7 +110,7 @@ class _TopNav extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,
-                        height: 40,
+                        height: 38,
                         constraints: const BoxConstraints(minWidth: 52),
                         padding: EdgeInsets.symmetric(
                           horizontal: w < 380 ? 14 : 20,
@@ -262,6 +258,34 @@ class _MoreTab extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: T.navyCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: T.navyLine),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              secondary: const Icon(
+                Icons.screen_rotation_rounded,
+                color: T.sky,
+              ),
+              title: Text(
+                state.isAr
+                    ? 'حركة الكتب مع إمالة الجهاز'
+                    : 'Move books when tilting device',
+                style: const TextStyle(
+                  color: T.textOnNavy,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              value: state.bookTilt,
+              activeThumbColor: ReaderAccent.on(T.sky),
+              activeTrackColor: T.sky,
+              onChanged: state.setBookTilt,
             ),
           ),
           const SizedBox(height: 10),

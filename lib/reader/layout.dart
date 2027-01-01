@@ -113,7 +113,7 @@ List<InlineSpan> wordSpans(
     final isSel = selection != null && g >= selection.$1 && g <= selection.$2;
     Color? bg = ws.marker;
     if (isActive) bg = highlight;
-    if (isSel) bg = const Color(0xFF6FB7F0).withValues(alpha: 0.45);
+    if (isSel) bg = highlight.withValues(alpha: 0.45);
     final style = blockStyle(b, m, p, ws: ws).copyWith(backgroundColor: bg);
     final text = b.words[w] + (w < b.words.length - 1 ? ' ' : '');
     spans.add(TextSpan(text: text, style: style, recognizer: null));

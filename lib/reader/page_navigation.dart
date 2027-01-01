@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import 'reader_accent.dart';
 
 class NavPage {
   const NavPage({required this.chapter, required this.preview, this.image});
@@ -148,6 +149,7 @@ class _PageScrubberState extends State<PageScrubber> {
                                         _fraction(c),
                                     ],
                                     palette: p,
+                                    accent: ReaderAccent.of(context),
                                     dragging: _drag != null,
                                   ),
                                 ),
@@ -188,6 +190,7 @@ class _PageScrubberState extends State<PageScrubber> {
 
 class _TrackPainter extends CustomPainter {
   _TrackPainter({
+    required this.accent,
     required this.fraction,
     required this.ticks,
     required this.palette,
@@ -195,6 +198,7 @@ class _TrackPainter extends CustomPainter {
   });
   final double fraction;
   final List<double> ticks;
+  final Color accent;
   final ReadPalette palette;
   final bool dragging;
 
@@ -202,7 +206,6 @@ class _TrackPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final y = size.height / 2;
     final w = size.width - 24;
-    final accent = palette.isDark ? T.amber : const Color(0xFF315F82);
     final paint = Paint()
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 3
@@ -211,7 +214,7 @@ class _TrackPainter extends CustomPainter {
     paint.color = accent;
     canvas.drawLine(Offset(12, y), Offset(12 + w * fraction, y), paint);
     paint
-      ..color = palette.muted
+      ..color = accent
       ..strokeWidth = 2;
     for (final t in ticks) {
       final x = 12 + w * t;
@@ -412,13 +415,22 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final ar = widget.ar;
+    final accent = ReaderAccent.of(context);
     return Directionality(
       textDirection: ar ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
         data: ThemeData(
           useMaterial3: true,
           brightness: p.isDark ? Brightness.dark : Brightness.light,
-          colorSchemeSeed: const Color(0xFF315F82),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: accent,
+            brightness: p.isDark ? Brightness.dark : Brightness.light,
+          ).copyWith(primary: accent, onPrimary: ReaderAccent.on(accent)),
+          textSelectionTheme: TextSelectionThemeData(
+            cursorColor: accent,
+            selectionColor: accent.withValues(alpha: .4),
+            selectionHandleColor: accent,
+          ),
           fontFamily: T.uiFont,
         ),
         child: AlertDialog(

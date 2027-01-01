@@ -7,6 +7,7 @@ class PlayerScrollPage extends StatefulWidget {
     super.key,
     required this.pageNumber,
     required this.inset,
+    this.topInset = 0,
     required this.color,
     required this.active,
     required this.child,
@@ -14,6 +15,7 @@ class PlayerScrollPage extends StatefulWidget {
 
   final int pageNumber;
   final double inset;
+  final double topInset;
   final Color color;
   final bool active;
   final Widget child;
@@ -55,9 +57,18 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
   Rect? _wordRect;
   int? _word;
   bool _scheduled = false;
-  bool _forceReturn = false;
   final Set<int> _pointers = {};
   bool _userScrolled = false;
+
+  bool get _hasOverlay => widget.inset > 0 || widget.topInset > 0;
+  double get _maxScroll => widget.inset + widget.topInset;
+  double _animatedTop = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _animatedTop = widget.topInset;
+  }
 
   @override
   void didUpdateWidget(covariant PlayerScrollPage oldWidget) {
@@ -65,7 +76,6 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
     if (oldWidget.pageNumber != widget.pageNumber) {
       _wordRect = null;
       _word = null;
-      _pendingTarget = null;
       _userScrolled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_controller.hasClients) return;
@@ -73,8 +83,8 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
         _schedule();
       });
     } else if (oldWidget.inset != widget.inset ||
+        oldWidget.topInset != widget.topInset ||
         (widget.active && !oldWidget.active)) {
-      if (widget.inset == 0) _forceReturn = true;
       _schedule();
     }
   }
@@ -113,6 +123,8 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  double? _pendingTarget;
+
   void _ensureVisible() {
     if (!_controller.hasClients || !_controller.position.hasContentDimensions) {
       return;
@@ -122,31 +134,30 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     double? target;
 
-    if (widget.inset <= 0 || _forceReturn) {
-      if (widget.inset <= 0) {
-        _forceReturn = false;
-        target = 0;
-      } else {
-        _forceReturn = false;
-      }
-    }
-
-    if (widget.inset > 0 && widget.active) {
+    if (!_hasOverlay) {
+      target = 0;
+    } else {
       final word = _wordRect;
-      final bottom = position.viewportDimension - widget.inset;
-      if (word != null && _pointers.isEmpty && !_userScrolled) {
-        if (word.bottom > current + bottom - 8) {
-          target = word.bottom - bottom + 24;
-        } else if (word.top < current + 4) {
-          target = word.top - 32;
+      if (widget.active &&
+          word != null &&
+          _pointers.isEmpty &&
+          !_userScrolled) {
+        final bottom = position.viewportDimension - widget.inset;
+        final top = _animatedTop;
+        if (word.bottom + top > current + bottom - 8) {
+          target = word.bottom + top - bottom + 24;
+        } else if (word.top + top < current + widget.topInset + 4) {
+          target = word.top + top - widget.topInset - 32;
         }
       }
       final shown = target ?? current;
-      if (shown > widget.inset) target = widget.inset;
+      if (shown > _maxScroll && (_pointers.isEmpty || !_userScrolled)) {
+        target = _maxScroll;
+      }
     }
 
     if (target == null) return;
-    target = target.clamp(0.0, widget.inset > 0 ? widget.inset : 0.0);
+    target = target.clamp(0.0, _maxScroll);
     if ((target - current).abs() < 1) return;
     if (reduced) {
       _controller.jumpTo(target.clamp(0.0, position.maxScrollExtent));
@@ -165,8 +176,6 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
     }
   }
 
-  double? _pendingTarget;
-
   @override
   void dispose() {
     _controller.dispose();
@@ -183,17 +192,18 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
           onPointerDown: (e) => _pointers.add(e.pointer),
           onPointerUp: (e) => _pointers.remove(e.pointer),
           onPointerCancel: (e) => _pointers.remove(e.pointer),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: widget.inset),
+          child: TweenAnimationBuilder<Offset>(
+            tween: _InsetsTween(
+              begin: Offset(widget.topInset, widget.inset),
+              end: Offset(widget.topInset, widget.inset),
+            ),
             duration: reduced
                 ? Duration.zero
                 : const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
             onEnd: () {
-              if (_pendingTarget != null) {
+              if (_pendingTarget != null || (_hasOverlay && widget.active)) {
                 _pendingTarget = null;
-                _schedule();
-              } else if (widget.inset > 0 && widget.active) {
                 _schedule();
               }
             },
@@ -203,31 +213,45 @@ class _PlayerScrollPageState extends State<PlayerScrollPage> {
               height: box.maxHeight,
               child: PlayerScrollScope(state: this, child: widget.child),
             ),
-            builder: (context, padding, child) =>
-                NotificationListener<ScrollStartNotification>(
-                  onNotification: (n) {
-                    if (n.dragDetails != null) _userScrolled = true;
-                    return false;
-                  },
-                  child: SingleChildScrollView(
-                    controller: _controller,
-                    primary: false,
-                    physics: widget.inset > 0
-                        ? const ClampingScrollPhysics()
-                        : const NeverScrollableScrollPhysics(),
-                    child: Column(
-                      children: [
-                        child!,
-                        SizedBox(height: padding),
-                      ],
-                    ),
+            builder: (context, padding, child) {
+              _animatedTop = padding.dx;
+              final scrollable =
+                  _hasOverlay || padding.dx > .1 || padding.dy > .1;
+              return NotificationListener<ScrollStartNotification>(
+                onNotification: (n) {
+                  if (n.dragDetails != null) _userScrolled = true;
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  primary: false,
+                  physics: scrollable
+                      ? const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        )
+                      : const NeverScrollableScrollPhysics(),
+                  child: Column(
+                    children: [
+                      SizedBox(height: padding.dx),
+                      child!,
+                      SizedBox(height: padding.dy),
+                    ],
                   ),
                 ),
+              );
+            },
           ),
         ),
       ),
     );
   }
+}
+
+class _InsetsTween extends Tween<Offset> {
+  _InsetsTween({super.begin, super.end});
+
+  @override
+  Offset lerp(double t) => Offset.lerp(begin!, end!, t)!;
 }
 
 class MeasureSize extends SingleChildRenderObjectWidget {
