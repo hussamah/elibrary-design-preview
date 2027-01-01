@@ -7,6 +7,8 @@ import 'package:sensors_plus/sensors_plus.dart';
 class TiltSource {
   StreamSubscription<AccelerometerEvent>? _subscription;
 
+  void watch(void Function()? changed) {}
+
   bool get needsPermission => false;
 
   void start(void Function(double x, double y) onData) {

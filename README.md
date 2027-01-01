@@ -18,8 +18,8 @@ flutter run -d chrome
 
 ## Web build for GitHub Pages
 
-```
-flutter build web --release --base-href /elibrary-design-preview/ --no-web-resources-cdn
-```
+Build, disable service-worker caching, and copy the release into the committed docs/ folder:
 
-The release build is also committed in `docs/` so GitHub Pages can serve it from the `main` branch, `/docs` folder.
+    python3 tool/build_web.py
+
+GitHub Pages serves the preview from the main branch, /docs folder.

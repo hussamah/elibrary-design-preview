@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'widgets/library_session_native.dart'
+    if (dart.library.js_interop) 'widgets/library_session_web.dart';
 import 'reader/reader_accent.dart';
 
 enum BookStatus { reading, next, finished }
@@ -166,6 +168,13 @@ class AppState extends ChangeNotifier {
   final accent = ReaderAccentController();
   bool bookTilt = true;
   bool libraryLamp = true;
+  bool libraryTopHidden = readLibraryTopHidden();
+
+  void toggleLibraryTop() {
+    libraryTopHidden = !libraryTopHidden;
+    saveLibraryTopHidden(libraryTopHidden);
+    notifyListeners();
+  }
 
   void setBookTilt(bool value) {
     bookTilt = value;

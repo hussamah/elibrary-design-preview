@@ -3,12 +3,54 @@
   var callback = null;
   var lastOrientation = 0;
   var granted = false;
+  var received = false;
+  var touched = false;
+  var missing = false;
+  var dismissed = false;
+  var timer = null;
+  var watcher = null;
+
+  function notify() {
+    if (watcher) watcher(window.elibraryTiltNeedsPermission());
+  }
+
+  function clearCheck() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
+
+  function scheduleCheck() {
+    clearCheck();
+    if (!touched || !callback || received || dismissed || document.hidden) return;
+    timer = setTimeout(function () {
+      timer = null;
+      if (callback && !received && !dismissed && !document.hidden) {
+        missing = true;
+        notify();
+      }
+    }, 2000);
+  }
+
+  function firstTouch(e) {
+    if (e.type === 'pointerdown' && e.pointerType === 'mouse') return;
+    if (touched) return;
+    touched = true;
+    scheduleCheck();
+  }
+  window.addEventListener('touchstart', firstTouch, {passive: true, capture: true});
+  window.addEventListener('pointerdown', firstTouch, {passive: true, capture: true});
   var ua = navigator.userAgent || '';
   var ios = /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   function emit(x, y) {
     if (!active || !callback || !isFinite(x) || !isFinite(y)) return;
+    if (!received) {
+      received = true;
+      missing = false;
+      clearCheck();
+      notify();
+    }
     var angle = 0;
     if (screen.orientation && typeof screen.orientation.angle === 'number') {
       angle = screen.orientation.angle;
@@ -26,6 +68,12 @@
     emit(e.gamma, e.beta);
   }
 
+  function absoluteOrientation(e) {
+    if (Date.now() - lastOrientation < 1500) return;
+    if (e.beta == null || e.gamma == null) return;
+    emit(e.gamma, e.beta);
+  }
+
   function motion(e) {
     if (Date.now() - lastOrientation < 1500) return;
     var a = e.accelerationIncludingGravity;
@@ -38,11 +86,15 @@
   }
 
   window.elibraryTiltNeedsPermission = function () {
-    return ios && !granted &&
+    return missing || (ios && !granted && !dismissed &&
       ((window.DeviceOrientationEvent &&
         typeof window.DeviceOrientationEvent.requestPermission === 'function') ||
        (window.DeviceMotionEvent &&
-        typeof window.DeviceMotionEvent.requestPermission === 'function'));
+        typeof window.DeviceMotionEvent.requestPermission === 'function')));
+  };
+
+  window.elibraryTiltWatch = function (cb) {
+    watcher = cb;
   };
 
   function attach() {
@@ -50,6 +102,7 @@
     if (window.elibraryTiltNeedsPermission()) return;
     active = true;
     window.addEventListener('deviceorientation', orientation, {passive: true});
+    window.addEventListener('deviceorientationabsolute', absoluteOrientation, {passive: true});
     window.addEventListener('devicemotion', motion, {passive: true});
   }
 
@@ -57,45 +110,68 @@
     if (!active) return;
     active = false;
     window.removeEventListener('deviceorientation', orientation);
+    window.removeEventListener('deviceorientationabsolute', absoluteOrientation);
     window.removeEventListener('devicemotion', motion);
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) detach(); else attach();
+    if (document.hidden) {
+      detach();
+      clearCheck();
+    } else {
+      attach();
+      if (!received) scheduleCheck();
+    }
   });
 
   window.elibraryTiltStart = function (cb) {
     detach();
     callback = cb;
     lastOrientation = 0;
+    received = false;
+    missing = false;
     attach();
+    scheduleCheck();
   };
 
   window.elibraryTiltStop = function () {
     detach();
     callback = null;
+    clearCheck();
+    missing = false;
   };
 
-  window.elibraryTiltRequest = function (done) {
-    var requests = [];
+  function request(type) {
     try {
-      if (window.DeviceOrientationEvent &&
-          typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-        requests.push(window.DeviceOrientationEvent.requestPermission());
+      var eventType = window[type];
+      if (eventType && typeof eventType.requestPermission === 'function') {
+        return Promise.resolve(eventType.requestPermission()).catch(function () {
+          return 'denied';
+        });
       }
-      if (window.DeviceMotionEvent &&
-          typeof window.DeviceMotionEvent.requestPermission === 'function') {
-        requests.push(window.DeviceMotionEvent.requestPermission());
-      }
-      Promise.all(requests.map(function (p) {
-        return Promise.resolve(p).catch(function () { return 'denied'; });
-      })).then(function (results) {
-        granted = results.length === 0 || results.indexOf('granted') >= 0;
-        if (granted) attach();
-        done(granted);
-      });
     } catch (e) {
-      done(false);
+      return Promise.resolve('denied');
     }
+    return null;
+  }
+
+  window.elibraryTiltRequest = function (done) {
+    // Invoke permission APIs directly in the user's tap handler.
+    var orientationRequest = request('DeviceOrientationEvent');
+    var motionRequest = request('DeviceMotionEvent');
+    var primary = orientationRequest || motionRequest || Promise.resolve('granted');
+    primary.then(function (result) {
+      var ok = result === 'granted';
+      if (ok) {
+        granted = true;
+        detach();
+        attach();
+      }
+      missing = false;
+      dismissed = true;
+      clearCheck();
+      notify();
+      done(ok);
+    });
   };
 })();

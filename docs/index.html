@@ -1,59 +1,167 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="/elibrary-design-preview/">
-
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
-
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
-
-  <!-- iOS meta tags & icons -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="elibrary_design_preview">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
   <title>elibrary_design_preview</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    window.elibraryReadTopHidden = function () {
+      try { return sessionStorage.getItem('elibrary.topHidden') === '1'; }
+      catch (e) { return false; }
+    };
+    window.elibrarySaveTopHidden = function (hidden) {
+      try { sessionStorage.setItem('elibrary.topHidden', hidden ? '1' : '0'); }
+      catch (e) {}
+    };
+  </script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <script>
+  (function () {
+    var base = new URL(document.baseURI);
+    var version = null;
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="book_tilt.js"></script>
-  <script src="flutter_bootstrap.js" async></script>
+    function url(path, v) {
+      var u = new URL(path, base);
+      u.searchParams.set('v', v);
+      return u.toString();
+    }
+
+    function load(src) {
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        script.onload = resolve;
+        script.onerror = function () { reject(new Error('Could not load ' + src)); };
+        document.body.appendChild(script);
+      });
+    }
+
+    function belongs(scope) {
+      try {
+        var u = new URL(scope);
+        return u.origin === base.origin && u.pathname.indexOf(base.pathname) === 0;
+      } catch (e) { return false; }
+    }
+
+    async function cleanup() {
+      if ('serviceWorker' in navigator) {
+        try {
+          var registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map(function (registration) {
+            if (belongs(registration.scope)) return registration.unregister();
+            return Promise.resolve(false);
+          }));
+        } catch (e) { console.warn('Service worker cleanup failed', e); }
+      }
+      if ('caches' in window) {
+        try {
+          var names = await caches.keys();
+          await Promise.all(names.map(async function (name) {
+            var cache = await caches.open(name);
+            var keys = await cache.keys();
+            var ours = keys.filter(function (request) { return belongs(request.url); });
+            if (ours.length === keys.length &&
+                (ours.length > 0 || name.indexOf('flutter-') === 0)) {
+              await caches.delete(name);
+            } else {
+              await Promise.all(ours.map(function (request) { return cache.delete(request); }));
+            }
+          }));
+        } catch (e) { console.warn('Cache cleanup failed', e); }
+      }
+    }
+
+    async function latestVersion() {
+      try {
+        var response = await fetch(url('build-version.json', Date.now()), {
+          cache: 'no-store'
+        });
+        if (!response.ok) return null;
+        var data = await response.json();
+        return data.version || null;
+      } catch (e) { return null; }
+    }
+
+    function timeout(promise, ms) {
+      return Promise.race([
+        promise,
+        new Promise(function (resolve) { setTimeout(resolve, ms); })
+      ]);
+    }
+
+    function versionAssets() {
+      if (!version || !window.fetch) return;
+      var originalFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          var isRequest = typeof Request !== 'undefined' && input instanceof Request;
+          var method = (init && init.method) || (isRequest ? input.method : 'GET');
+          var raw = isRequest ? input.url : String(input);
+          var u = new URL(raw, document.baseURI);
+          if (method.toUpperCase() === 'GET' &&
+              u.origin === base.origin &&
+              (u.pathname.indexOf(base.pathname + 'assets/') === 0)) {
+            if (!u.searchParams.has('v')) u.searchParams.set('v', version);
+            input = isRequest ? new Request(u.toString(), input) : u.toString();
+          }
+        } catch (e) {}
+        return originalFetch(input, init);
+      };
+    }
+
+    async function start() {
+      var results = await Promise.all([
+        timeout(cleanup(), 2500),
+        latestVersion()
+      ]);
+      version = results[1];
+      // An unregistered worker can still control the current page.
+      // Reload once so this session starts without any worker controlling it.
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          if (sessionStorage.getItem('elibrary.workerReload') !== '1') {
+            sessionStorage.setItem('elibrary.workerReload', '1');
+            location.reload();
+            return;
+          }
+        } else {
+          sessionStorage.removeItem('elibrary.workerReload');
+        }
+      } catch (e) {}
+      var v = version || String(Date.now());
+      versionAssets();
+      await load(url('book_tilt.js', v));
+      await load(url('flutter_bootstrap.js', v));
+    }
+
+    var checking = false;
+    document.addEventListener('visibilitychange', async function () {
+      if (document.hidden || checking || !version) return;
+      checking = true;
+      var next = await latestVersion();
+      checking = false;
+      if (next && next !== version) {
+        // Refresh the HTML cache so the next navigation gets the new page.
+        fetch(base.toString(), {cache: 'reload'}).catch(function () {});
+      }
+    });
+
+    start().catch(function (error) {
+      console.error(error);
+      document.body.setAttribute('data-load-error', 'true');
+    });
+  })();
+  </script>
 </body>
 </html>

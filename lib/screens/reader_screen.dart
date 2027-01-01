@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show FontFeature;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -21,6 +24,7 @@ import '../reader/edit_selection.dart';
 import '../reader/layout.dart';
 import '../reader/player_scroll.dart';
 import '../reader/page_navigation.dart';
+import '../reader/sleep_timer_sheet.dart';
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.book});
@@ -110,6 +114,12 @@ class _ReaderScreenState extends State<ReaderScreen>
   Timer? _timer;
   final AudioPlayer _audio = AudioPlayer();
   final ValueNotifier<double> _audioSeconds = ValueNotifier<double>(0);
+  Timer? _sleepTimer;
+  DateTime? _sleepDeadline;
+  double? _sleepChapterEnd;
+  int? _sleepMinutes;
+  double _sleepVolume = 1;
+  final ValueNotifier<double?> _sleepRemaining = ValueNotifier<double?>(null);
   late final Future<void> _audioLoading;
   StreamSubscription<PlayerState>? _audioSub;
   List<double> _wordStarts = [];
@@ -333,8 +343,108 @@ class _ReaderScreenState extends State<ReaderScreen>
     });
   }
 
+  bool get _sleepActive => _sleepDeadline != null || _sleepChapterEnd != null;
+
+  void _clearSleepTimer() {
+    final wasActive = _sleepActive;
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    _sleepDeadline = null;
+    _sleepChapterEnd = null;
+    _sleepMinutes = null;
+    if (_sleepVolume != 1) {
+      _sleepVolume = 1;
+      unawaited(_audio.setVolume(1));
+    }
+    if (wasActive) _sleepRemaining.value = null;
+  }
+
+  double _chapterAudioEnd() {
+    var end = _audioDuration;
+    if (blocks.isEmpty || _wordStarts.isEmpty || _totalWords == 0) return end;
+    final word = _wordAt(_audioSeconds.value).clamp(0, _totalWords - 1);
+    final current = _locate(word).$1;
+    for (var i = current + 1; i < blocks.length; i++) {
+      if (blocks[i].chapterName == null) continue;
+      for (var j = i; j < blocks.length; j++) {
+        if (!blocks[j].isText || blocks[j].words.isEmpty) continue;
+        final start = _offsets[j];
+        if (start < _wordStarts.length && _wordStarts[start] < end) {
+          end = _wordStarts[start];
+        }
+        break;
+      }
+      break;
+    }
+    return end;
+  }
+
+  void _startSleepTimer(int choice) {
+    setState(() {
+      _clearSleepTimer();
+      if (choice == 0 || !audioActive) return;
+      if (choice == -1) {
+        _sleepChapterEnd = _chapterAudioEnd();
+      } else {
+        _sleepMinutes = choice;
+        _sleepDeadline = DateTime.now().add(Duration(minutes: choice));
+      }
+      _sleepTimer = Timer.periodic(
+        const Duration(milliseconds: 200),
+        (_) => _tickSleepTimer(),
+      );
+    });
+    _tickSleepTimer();
+  }
+
+  void _tickSleepTimer() {
+    if (!mounted || !_sleepActive) return;
+    double remaining;
+    if (_sleepDeadline != null) {
+      remaining =
+          _sleepDeadline!.difference(DateTime.now()).inMilliseconds / 1000;
+    } else {
+      final position = _audioReady && !_seekingAudio
+          ? _audio.position.inMicroseconds / 1000000.0
+          : _audioSeconds.value;
+      remaining = (_sleepChapterEnd! - position) / speed;
+    }
+    if (remaining <= 0) {
+      setState(_stopState);
+      return;
+    }
+    _sleepRemaining.value = remaining;
+    // Fade during the final ten seconds so playback ends at the chosen time.
+    final volume = remaining >= 10 ? 1.0 : (remaining / 10).clamp(0.0, 1.0);
+    if ((volume - _sleepVolume).abs() > .005) {
+      _sleepVolume = volume;
+      unawaited(_audio.setVolume(volume));
+    }
+  }
+
+  Future<void> _sleepSheet() async {
+    final state = AppScope.of(context);
+    _playerCollapseTimer?.cancel();
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SleepTimerSheet(
+        palette: ReadPalette.of(state.readTheme),
+        ar: state.isAr,
+        active: _sleepActive,
+        endOfChapter: _sleepChapterEnd != null,
+        selectedMinutes: _sleepMinutes,
+      ),
+    );
+    if (!mounted) return;
+    if (choice != null && audioActive) _startSleepTimer(choice);
+    _restartPlayerCollapseTimer();
+  }
+
   // Call inside setState.
   void _stopState() {
+    _clearSleepTimer();
     _manualNavigationTimer?.cancel();
     _playerCollapseTimer?.cancel();
     _playerExpanded = false;
@@ -350,6 +460,10 @@ class _ReaderScreenState extends State<ReaderScreen>
   void _stopAudio() => setState(_stopState);
 
   void _finishAfterEnd() {
+    if (_sleepChapterEnd != null) {
+      _stopState();
+      return;
+    }
     _stopState();
     chunk = 0;
     _setAudioPosition(0);
@@ -418,6 +532,10 @@ class _ReaderScreenState extends State<ReaderScreen>
     _timer = Timer.periodic(const Duration(milliseconds: 30), (_) {
       if (!mounted || !playing || !audioActive || _seekingAudio) return;
       final seconds = _audio.position.inMicroseconds / 1000000.0;
+      if (_sleepChapterEnd != null && seconds >= _sleepChapterEnd!) {
+        setState(_stopState);
+        return;
+      }
       _audioSeconds.value = seconds.clamp(0.0, _audioDuration).toDouble();
       final next = _wordAt(seconds);
       if (next != chunk) {
@@ -495,6 +613,8 @@ class _ReaderScreenState extends State<ReaderScreen>
 
   @override
   void dispose() {
+    _sleepTimer?.cancel();
+    _sleepRemaining.dispose();
     _chromeTimer?.cancel();
     _manualNavigationTimer?.cancel();
     _playerCollapseTimer?.cancel();
@@ -1335,7 +1455,9 @@ class _ReaderScreenState extends State<ReaderScreen>
                                                           ? _fullPlayerHeight
                                                           : _miniPlayerHeight)
                                                     : 0.0) +
-                                                (showChrome
+                                                (showChrome &&
+                                                        !(audioActive &&
+                                                            _playerExpanded)
                                                     ? _scrubberHeight
                                                     : 0.0) +
                                                 ((_returnPage != null ||
@@ -1653,26 +1775,50 @@ class _ReaderScreenState extends State<ReaderScreen>
                                   );
                                 },
                               ),
-                              _chromeTransition(
-                                visible: chrome,
-                                offset: const Offset(0, 1),
-                                child: MeasureSize(
-                                  onChange: (size) => _measured(
-                                    _scrubberHeight,
-                                    size.height,
-                                    (v) => _scrubberHeight = v,
-                                  ),
-                                  child: PageScrubber(
-                                    index: pageIndex,
-                                    pages: navigation.$1,
-                                    chapters: navigation.$2,
-                                    palette: palette,
-                                    ar: state.isAr,
-                                    onJump: _jumpTo,
-                                    onGoTo: _goToPage,
-                                    onPreview: (v) => _scrubPreview.value = v,
-                                  ),
-                                ),
+                              AnimatedSwitcher(
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                      opacity: anim,
+                                      child: SizeTransition(
+                                        sizeFactor: anim,
+                                        alignment: Alignment.bottomCenter,
+                                        child: child,
+                                      ),
+                                    ),
+                                child: audioActive && _playerExpanded
+                                    ? const SizedBox(
+                                        key: ValueKey('scrubber-hidden'),
+                                        width: double.infinity,
+                                      )
+                                    : KeyedSubtree(
+                                        key: const ValueKey('scrubber-visible'),
+                                        child: _chromeTransition(
+                                          visible: chrome,
+                                          offset: const Offset(0, 1),
+                                          child: MeasureSize(
+                                            onChange: (size) => _measured(
+                                              _scrubberHeight,
+                                              size.height,
+                                              (v) => _scrubberHeight = v,
+                                            ),
+                                            child: PageScrubber(
+                                              index: pageIndex,
+                                              pages: navigation.$1,
+                                              chapters: navigation.$2,
+                                              palette: palette,
+                                              ar: state.isAr,
+                                              onJump: _jumpTo,
+                                              onGoTo: _goToPage,
+                                              onPreview: (v) =>
+                                                  _scrubPreview.value = v,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                               ),
                               AnimatedBuilder(
                                 animation: _audioSeconds,
@@ -1764,11 +1910,10 @@ class _ReaderScreenState extends State<ReaderScreen>
   Widget _miniPlayer(ReadPalette p, bool ar) {
     final accent = ReaderAccent.of(context);
     final progress = (_audioSeconds.value / _audioDuration).clamp(0.0, 1.0);
-    final fg = p.isDark ? const Color(0xFF1B1B1D) : Colors.white;
+    final fg = ReaderAccent.on(accent);
     return Material(
       key: const ValueKey('reader-mini-player'),
-      color: (p.isDark ? const Color(0xFFE6E1D8) : const Color(0xFF2B2118))
-          .withValues(alpha: .94),
+      color: accent,
       elevation: 4,
       borderRadius: BorderRadius.circular(28),
       clipBehavior: Clip.antiAlias,
@@ -1819,8 +1964,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                               child: CircularProgressIndicator(
                                 value: progress,
                                 strokeWidth: 2.3,
-                                color: accent,
-                                backgroundColor: fg.withValues(alpha: .2),
+                                color: fg,
+                                backgroundColor: fg.withValues(alpha: .25),
                               ),
                             ),
                             Icon(Icons.headphones_rounded, size: 13, color: fg),
@@ -1831,7 +1976,25 @@ class _ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 2),
+              ValueListenableBuilder<double?>(
+                valueListenable: _sleepRemaining,
+                builder: (context, remaining, _) => remaining == null
+                    ? const SizedBox(width: 2)
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 10,
+                          start: 0,
+                        ).resolve(TextDirection.ltr),
+                        child: Icon(
+                          Icons.bedtime_rounded,
+                          size: 13,
+                          color: fg,
+                          semanticLabel: ar
+                              ? 'مؤقت النوم مفعّل'
+                              : 'Sleep timer active',
+                        ),
+                      ),
+              ),
             ],
           ),
         ),
@@ -1859,6 +2022,8 @@ class _ReaderScreenState extends State<ReaderScreen>
       onSpeed: _speedSheet,
       onSeek: (v) => _seek(v * _audioDuration),
       onListenOnly: () => setState(() => listenOnly = !listenOnly),
+      onSleep: _sleepSheet,
+      sleepRemaining: _sleepRemaining,
       onClose: _stopAudio,
       bottomPad: 0,
       onCollapse: () => _setPlayerExpanded(false),
@@ -2166,7 +2331,7 @@ class _TopBar extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: audioPlaying ? accent : accent.withValues(alpha: 0),
+                  color: audioActive ? accent : accent.withValues(alpha: 0),
                   shape: BoxShape.circle,
                   border: audioActive && !audioPlaying
                       ? Border.all(color: accent, width: 1.5)
@@ -2177,7 +2342,7 @@ class _TopBar extends StatelessWidget {
                       ? Icons.headphones_rounded
                       : Icons.headphones_outlined,
                   size: 23,
-                  color: audioPlaying ? ReaderAccent.on(accent) : c,
+                  color: audioActive ? ReaderAccent.on(accent) : c,
                 ),
               ),
             ),
@@ -2204,6 +2369,8 @@ class _Player extends StatelessWidget {
     required this.onSpeed,
     required this.onSeek,
     required this.onListenOnly,
+    required this.onSleep,
+    required this.sleepRemaining,
     required this.onClose,
     required this.onCollapse,
     required this.bottomPad,
@@ -2224,6 +2391,8 @@ class _Player extends StatelessWidget {
   final VoidCallback onSpeed;
   final ValueChanged<double> onSeek;
   final VoidCallback onListenOnly;
+  final VoidCallback onSleep;
+  final ValueListenable<double?> sleepRemaining;
   final VoidCallback onClose;
   final VoidCallback onCollapse;
   final double bottomPad;
@@ -2337,6 +2506,69 @@ class _Player extends StatelessWidget {
                         onTap: onListenOnly,
                         color: listenOnly ? accent : p.chromeText,
                         tip: s.listenOnly,
+                      ),
+                      ValueListenableBuilder<double?>(
+                        valueListenable: sleepRemaining,
+                        builder: (context, remaining, _) {
+                          final active = remaining != null;
+                          return Tooltip(
+                            message: s.ar ? 'مؤقت النوم' : 'Sleep timer',
+                            child: InkWell(
+                              key: const ValueKey('player-sleep-timer'),
+                              onTap: onSleep,
+                              borderRadius: BorderRadius.circular(16),
+                              child: SizedBox(
+                                width: 52,
+                                height: 56,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: active ? 28 : 34,
+                                      decoration: BoxDecoration(
+                                        color: active
+                                            ? accent
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(17),
+                                      ),
+                                      child: Icon(
+                                        Icons.bedtime_rounded,
+                                        size: 21,
+                                        color: active
+                                            ? ReaderAccent.on(accent)
+                                            : p.chromeText,
+                                        semanticLabel: s.ar
+                                            ? 'مؤقت النوم'
+                                            : 'Sleep timer',
+                                      ),
+                                    ),
+                                    if (active)
+                                      SizedBox(
+                                        width: 52,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            sleepTimeLabel(remaining),
+                                            textDirection: TextDirection.ltr,
+                                            style: TextStyle(
+                                              color: p.chromeText,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              fontFamily: T.latinUi,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       _PBtn(
                         icon: Icons.replay_10_rounded,

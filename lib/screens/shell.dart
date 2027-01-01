@@ -50,19 +50,97 @@ class _ShellState extends State<Shell> {
                 6,
             left: 0,
             right: 0,
-            child: Center(
-              child: _TopNav(
-                index: _tab,
-                labels: [s.library, s.stats, s.more],
-                onChanged: (i) => setState(() => _tab = i),
+            child: IgnorePointer(
+              ignoring: _tab == 0 && state.libraryTopHidden,
+              child: ExcludeSemantics(
+                excluding: _tab == 0 && state.libraryTopHidden,
+                child: AnimatedSlide(
+                  duration: _duration(context),
+                  curve: Curves.easeInOutCubic,
+                  offset: _tab == 0 && state.libraryTopHidden
+                      ? const Offset(0, -1.6)
+                      : Offset.zero,
+                  child: AnimatedOpacity(
+                    duration: _duration(context),
+                    curve: Curves.easeInOutCubic,
+                    opacity: _tab == 0 && state.libraryTopHidden ? 0 : 1,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: _tab == 0 ? 44 : 0,
+                        end: _tab == 0 ? 12 : 0,
+                      ),
+                      child: Center(
+                        child: _TopNav(
+                          index: _tab,
+                          labels: [s.library, s.stats, s.more],
+                          onChanged: (i) => setState(() => _tab = i),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
+          if (_tab == 0)
+            PositionedDirectional(
+              top:
+                  math.max(
+                    MediaQuery.paddingOf(context).top,
+                    MediaQuery.viewPaddingOf(context).top,
+                  ) +
+                  8,
+              start: 6,
+              child: Tooltip(
+                message: state.libraryTopHidden
+                    ? (state.isAr ? 'إظهار الشريط العلوي' : 'Show top bar')
+                    : (state.isAr ? 'إخفاء الشريط العلوي' : 'Hide top bar'),
+                child: Material(
+                  color: const Color(0xFF16202C).withValues(alpha: .72),
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: .10),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('library-top-toggle'),
+                    onTap: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      state.toggleLibraryTop();
+                    },
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Icon(
+                        state.libraryTopHidden
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_up_rounded,
+                        size: 22,
+                        color: const Color(0xFFC3CDD8),
+                        semanticLabel: state.libraryTopHidden
+                            ? (state.isAr
+                                  ? 'إظهار الشريط العلوي'
+                                  : 'Show top bar')
+                            : (state.isAr
+                                  ? 'إخفاء الشريط العلوي'
+                                  : 'Hide top bar'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
+
+Duration _duration(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : const Duration(milliseconds: 320);
 
 class _TopNav extends StatelessWidget {
   const _TopNav({

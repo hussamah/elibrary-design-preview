@@ -91,6 +91,13 @@ class _BookParallaxState extends State<BookParallax>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _ticker = createTicker(_tick);
+    _source.watch(() {
+      if (!mounted) return;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+    });
   }
 
   @override
@@ -300,6 +307,7 @@ class _BookParallaxState extends State<BookParallax>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _source.watch(null);
     if (_running) _source.stop();
     _ticker.dispose();
     _tilt.dispose();
@@ -351,8 +359,8 @@ class _BookParallaxState extends State<BookParallax>
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
+                        horizontal: 10,
+                        vertical: 6,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -365,11 +373,11 @@ class _BookParallaxState extends State<BookParallax>
                           const SizedBox(width: 6),
                           Text(
                             state.isAr
-                                ? 'تفعيل حركة الكتب'
-                                : 'Enable book motion',
+                                ? 'اضغط لتفعيل حركة الكتب'
+                                : 'Tap to enable book motion',
                             style: const TextStyle(
                               color: T.textOnNavy,
-                              fontSize: 12,
+                              fontSize: 11,
                             ),
                           ),
                         ],
