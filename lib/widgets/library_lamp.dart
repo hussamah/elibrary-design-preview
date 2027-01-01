@@ -8,13 +8,15 @@ import '../app_state.dart';
 import 'book_parallax.dart';
 
 class LibraryLamp extends StatelessWidget {
-  const LibraryLamp({super.key});
+  const LibraryLamp({super.key, this.fromCeiling = false});
+  final bool fromCeiling;
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final lamp = BookParallax.lampOf(context);
     return Semantics(
+      excludeSemantics: fromCeiling,
       button: true,
       toggled: state.libraryLamp,
       label: state.isAr
@@ -25,7 +27,11 @@ class LibraryLamp extends StatelessWidget {
         onTap: state.toggleLibraryLamp,
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _LampPainter(lamp, state.libraryLamp),
+            painter: _LampPainter(
+              lamp,
+              state.libraryLamp,
+              fromCeiling: fromCeiling,
+            ),
             size: Size.infinite,
           ),
         ),
@@ -35,13 +41,19 @@ class LibraryLamp extends StatelessWidget {
 }
 
 class _LampPainter extends CustomPainter {
-  _LampPainter(this.lamp, this.on) : super(repaint: lamp);
+  _LampPainter(this.lamp, this.on, {this.fromCeiling = false})
+    : super(repaint: lamp);
+  final bool fromCeiling;
   final ValueListenable<double>? lamp;
   final bool on;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final angle = lamp?.value ?? 0;
+    final rawAngle = lamp?.value ?? 0;
+    final chainLength = math.max(20.0, size.height - 32);
+    final angle = fromCeiling
+        ? rawAngle * math.min(1.0, 48 / chainLength)
+        : rawAngle;
     final pivot = Offset(size.width / 2, 0);
     final length = math.max(20.0, size.height - 32);
 
@@ -49,13 +61,14 @@ class _LampPainter extends CustomPainter {
     canvas.translate(pivot.dx, pivot.dy);
 
     // Mounting cap and alternating chain links along a slightly curved chain.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-6, 0, 12, 3),
-        const Radius.circular(1.5),
-      ),
-      Paint()..color = const Color(0xFF9C805B),
-    );
+    if (!fromCeiling)
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-6, 0, 12, 3),
+          const Radius.circular(1.5),
+        ),
+        Paint()..color = const Color(0xFF9C805B),
+      );
 
     Offset point(double t) {
       final a = angle * (.72 + .28 * t);
@@ -154,7 +167,9 @@ class _LampPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LampPainter oldDelegate) =>
-      oldDelegate.lamp != lamp || oldDelegate.on != on;
+      oldDelegate.lamp != lamp ||
+      oldDelegate.on != on ||
+      oldDelegate.fromCeiling != fromCeiling;
 }
 
 class LibraryLampGlow extends StatelessWidget {
@@ -202,7 +217,7 @@ class _GlowPainter extends CustomPainter {
     final content = math.min(size.width, 900.0);
     final left = (size.width - content) / 2;
     final rtl = this.rtl;
-    final xBase = rtl ? left + 16 + 28 : left + content - 16 - 28;
+    final xBase = rtl ? left + 30 : left + content - 30;
     final x = xBase - math.sin(angle) * 150;
     final center = Offset(x, 125);
 

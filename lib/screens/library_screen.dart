@@ -18,6 +18,7 @@ import '../widgets/book_open_route.dart';
 import '../widgets/shelf.dart';
 import '../widgets/book_parallax.dart';
 import '../widgets/library_lamp.dart';
+import '../widgets/library_filters.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -39,9 +40,15 @@ class _LibraryScreenState extends State<LibraryScreen>
   bool _topInitialized = false;
 
   int _filter = 0;
-  bool _searching = false;
+  final ValueNotifier<double> _scrollShade = ValueNotifier<double>(0);
+  bool _onLibraryScroll(ScrollNotification n) {
+    if (n.metrics.axis == Axis.vertical && n.depth == 0) {
+      _scrollShade.value = (n.metrics.pixels / 80).clamp(0.0, 1.0);
+    }
+    return false;
+  }
+
   String _query = '';
-  final _searchCtrl = TextEditingController();
 
   Timer? _prewarmTimer;
   bool _prewarmScheduled = false;
@@ -70,8 +77,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void dispose() {
     _topHide.dispose();
+    _scrollShade.dispose();
     _prewarmTimer?.cancel();
-    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -130,8 +137,6 @@ class _LibraryScreenState extends State<LibraryScreen>
       setState(() {
         _filter = 0;
         _query = '';
-        _searchCtrl.clear();
-        _searching = false;
       });
       final ar = AppScope.of(context).isAr;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -204,218 +209,250 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
               ),
               const Positioned.fill(child: LibraryLampGlow()),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 240,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          T.navy.withValues(alpha: .55),
+                          T.navy.withValues(alpha: .28),
+                          T.navy.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .48, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _topAnimation,
+                  builder: (context, _) {
+                    final safe = math.max(
+                      MediaQuery.paddingOf(context).top,
+                      MediaQuery.viewPaddingOf(context).top,
+                    );
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 900),
+                        child: Stack(
+                          children: [
+                            PositionedDirectional(
+                              top: 0,
+                              end: 8,
+                              width: 44,
+                              height: safe + 94,
+                              child: IgnorePointer(
+                                child: ValueListenableBuilder<double>(
+                                  valueListenable: _scrollShade,
+                                  builder: (context, shade, child) => Opacity(
+                                    opacity:
+                                        ((1 - _topAnimation.value) *
+                                                (1 - shade))
+                                            .clamp(0.0, 1.0),
+                                    child: child,
+                                  ),
+                                  child: const LibraryLamp(fromCeiling: true),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
               Positioned.fill(
                 child: AnimatedBuilder(
                   animation: _topAnimation,
                   builder: (context, _) {
                     final hiddenAmount = _topAnimation.value;
-                    final headerHeight = _searching ? 80.0 : 76.0;
+                    const headerHeight = 132.0;
                     return Padding(
                       padding: EdgeInsets.only(
-                        top:
-                            math.max(
-                              MediaQuery.paddingOf(context).top,
-                              MediaQuery.viewPaddingOf(context).top,
-                            ) +
-                            60 * (1 - hiddenAmount),
+                        top: math.max(
+                          MediaQuery.paddingOf(context).top,
+                          MediaQuery.viewPaddingOf(context).top,
+                        ),
                       ),
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 900),
-                          child: CustomScrollView(
-                            slivers: [
-                              if (hiddenAmount < 1)
-                                SliverAppBar(
-                                  primary: false,
-                                  automaticallyImplyLeading: false,
-                                  floating: true,
-                                  snap:
-                                      !state.libraryTopHidden &&
-                                      !MediaQuery.disableAnimationsOf(context),
-                                  pinned: false,
-                                  elevation: 0,
-                                  scrolledUnderElevation: 0,
-                                  backgroundColor: T.navy,
-                                  surfaceTintColor: Colors.transparent,
-                                  toolbarHeight: math.max(
-                                    .01,
-                                    headerHeight * (1 - hiddenAmount),
-                                  ),
-                                  flexibleSpace: IgnorePointer(
-                                    ignoring: state.libraryTopHidden,
-                                    child: ExcludeSemantics(
-                                      excluding: state.libraryTopHidden,
-                                      child: ClipRect(
-                                        child: Opacity(
-                                          opacity: 1 - hiddenAmount,
-                                          child: OverflowBox(
-                                            alignment: Alignment.bottomCenter,
-                                            minHeight: headerHeight,
-                                            maxHeight: headerHeight,
-                                            child: Transform.translate(
-                                              offset: Offset(
-                                                0,
-                                                -18 * hiddenAmount,
-                                              ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      16,
-                                                      0,
-                                                      16,
-                                                      0,
-                                                    ),
-                                                child: Row(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment
-                                                          .stretch,
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: _onLibraryScroll,
+                            child: CustomScrollView(
+                              slivers: [
+                                if (hiddenAmount < 1)
+                                  SliverAppBar(
+                                    primary: false,
+                                    automaticallyImplyLeading: false,
+                                    floating: true,
+                                    snap:
+                                        !state.libraryTopHidden &&
+                                        !MediaQuery.disableAnimationsOf(
+                                          context,
+                                        ),
+                                    pinned: false,
+                                    elevation: 0,
+                                    scrolledUnderElevation: 0,
+                                    backgroundColor: Colors.transparent,
+                                    surfaceTintColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    forceMaterialTransparency: true,
+                                    toolbarHeight: math.max(
+                                      .01,
+                                      headerHeight * (1 - hiddenAmount),
+                                    ),
+                                    flexibleSpace: IgnorePointer(
+                                      ignoring: state.libraryTopHidden,
+                                      child: ExcludeSemantics(
+                                        excluding: state.libraryTopHidden,
+                                        child: ClipRect(
+                                          child: Opacity(
+                                            opacity: 1 - hiddenAmount,
+                                            child: OverflowBox(
+                                              alignment: Alignment.bottomCenter,
+                                              minHeight: headerHeight,
+                                              maxHeight: headerHeight,
+                                              child: Transform.translate(
+                                                offset: Offset(
+                                                  0,
+                                                  -18 * hiddenAmount,
+                                                ),
+                                                child: Stack(
                                                   children: [
-                                                    Expanded(
-                                                      child: Padding(
-                                                        padding:
-                                                            const EdgeInsetsDirectional.fromSTEB(
-                                                              0,
-                                                              0,
-                                                              6,
-                                                              4,
-                                                            ),
-                                                        child: Column(
-                                                          children: [
-                                                            SizedBox(
-                                                              height: 36,
-                                                              child: Row(
-                                                                children: [
-                                                                  Expanded(
-                                                                    child: Text.rich(
-                                                                      TextSpan(
-                                                                        children: [
-                                                                          TextSpan(
-                                                                            text:
-                                                                                s.myLibrary,
-                                                                            style: const TextStyle(
-                                                                              fontSize: 19,
-                                                                              fontWeight: FontWeight.w800,
-                                                                              color: T.textOnNavy,
-                                                                            ),
-                                                                          ),
-                                                                          TextSpan(
-                                                                            text:
-                                                                                ' · ' +
-                                                                                s.booksCount(state.books.length),
-                                                                            style: const TextStyle(
-                                                                              fontSize: 13,
-                                                                              fontWeight: FontWeight.w500,
-                                                                              color: T.mutedOnNavy,
-                                                                            ),
-                                                                          ),
-                                                                        ],
-                                                                      ),
-                                                                      maxLines:
-                                                                          1,
-                                                                      overflow:
-                                                                          TextOverflow
-                                                                              .ellipsis,
-                                                                    ),
-                                                                  ),
-                                                                  _RoundIcon(
-                                                                    icon:
-                                                                        _searching
-                                                                        ? Icons
-                                                                              .close_rounded
-                                                                        : Icons
-                                                                              .search_rounded,
-                                                                    tooltip: s
-                                                                        .search,
-                                                                    onTap: () => setState(() {
-                                                                      _searching =
-                                                                          !_searching;
-                                                                      if (!_searching) {
-                                                                        _query =
-                                                                            '';
-                                                                        _searchCtrl
-                                                                            .clear();
-                                                                      }
-                                                                    }),
-                                                                  ),
-                                                                  const SizedBox(
-                                                                    width: 6,
-                                                                  ),
-                                                                  const _OwlBadge(),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                            const SizedBox(
-                                                              height: 4,
-                                                            ),
-                                                            SizedBox(
-                                                              width: double
-                                                                  .infinity,
-                                                              height: _searching
-                                                                  ? 36
-                                                                  : 32,
-                                                              child: AnimatedSwitcher(
-                                                                duration:
-                                                                    const Duration(
-                                                                      milliseconds:
-                                                                          220,
-                                                                    ),
-                                                                child:
-                                                                    _searching
-                                                                    ? _SearchField(
-                                                                        key:
-                                                                            const ValueKey(
-                                                                              'search',
-                                                                            ),
-                                                                        controller:
-                                                                            _searchCtrl,
-                                                                        hint: s
-                                                                            .searchHint,
-                                                                        onChanged: (v) => setState(
-                                                                          () => _query =
-                                                                              v,
-                                                                        ),
-                                                                        onClose: () => setState(() {
-                                                                          _searching =
-                                                                              false;
-                                                                          _query = '';
-                                                                          _searchCtrl
-                                                                              .clear();
-                                                                        }),
-                                                                      )
-                                                                    : SingleChildScrollView(
-                                                                        key:
-                                                                            const ValueKey(
-                                                                              'chips',
-                                                                            ),
-                                                                        scrollDirection:
-                                                                            Axis.horizontal,
-                                                                        child: Row(
-                                                                          children: [
-                                                                            for (
-                                                                              var i = 0;
-                                                                              i < 4;
-                                                                              i++
-                                                                            )
-                                                                              Padding(
-                                                                                padding: const EdgeInsetsDirectional.only(end: 8),
-                                                                                child: _Chip(
-                                                                                  label: '${labels[i]} (${counts[i]})',
-                                                                                  selected: _filter == i,
-                                                                                  onTap: () => setState(() => _filter = i),
-                                                                                ),
-                                                                              ),
-                                                                          ],
-                                                                        ),
-                                                                      ),
-                                                              ),
-                                                            ),
-                                                          ],
+                                                    PositionedDirectional(
+                                                      top: 44,
+                                                      end: 8,
+                                                      width: 44,
+                                                      height: 50,
+                                                      child: Semantics(
+                                                        button: true,
+                                                        toggled:
+                                                            state.libraryLamp,
+                                                        label: state.isAr
+                                                            ? (state.libraryLamp
+                                                                  ? 'إطفاء المصباح'
+                                                                  : 'تشغيل المصباح')
+                                                            : (state.libraryLamp
+                                                                  ? 'Turn lamp off'
+                                                                  : 'Turn lamp on'),
+                                                        child: GestureDetector(
+                                                          behavior:
+                                                              HitTestBehavior
+                                                                  .opaque,
+                                                          onTap: state
+                                                              .toggleLibraryLamp,
                                                         ),
                                                       ),
                                                     ),
-                                                    const SizedBox(
-                                                      width: 56,
-                                                      child: LibraryLamp(),
+                                                    Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .stretch,
+                                                      children: [
+                                                        const SizedBox(
+                                                          height: 46,
+                                                        ),
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsetsDirectional.only(
+                                                                start: 20,
+                                                                end: 58,
+                                                              ),
+                                                          child: SizedBox(
+                                                            height: 49,
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              mainAxisAlignment:
+                                                                  MainAxisAlignment
+                                                                      .center,
+                                                              children: [
+                                                                Text(
+                                                                  s.myLibrary,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  textScaler:
+                                                                      TextScaler
+                                                                          .noScaling,
+                                                                  style: TextStyle(
+                                                                    fontFamily:
+                                                                        state
+                                                                            .isAr
+                                                                        ? 'Amiri'
+                                                                        : 'Literata',
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    fontSize:
+                                                                        state
+                                                                            .isAr
+                                                                        ? 27
+                                                                        : 23,
+                                                                    height: 1.2,
+                                                                    color: const Color(
+                                                                      0xFFF1E6D2,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                                Text(
+                                                                  s.booksCount(
+                                                                    state
+                                                                        .books
+                                                                        .length,
+                                                                  ),
+                                                                  maxLines: 1,
+                                                                  textScaler:
+                                                                      TextScaler
+                                                                          .noScaling,
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    height:
+                                                                        1.25,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w400,
+                                                                    color: Color(
+                                                                      0xFF8F9AAA,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 1,
+                                                        ),
+                                                        SizedBox(
+                                                          height: 36,
+                                                          child: LibraryFilters(
+                                                            labels: labels,
+                                                            counts: counts,
+                                                            selected: _filter,
+                                                            onSelected: (i) =>
+                                                                setState(
+                                                                  () =>
+                                                                      _filter =
+                                                                          i,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ],
                                                 ),
@@ -426,57 +463,88 @@ class _LibraryScreenState extends State<LibraryScreen>
                                       ),
                                     ),
                                   ),
-                                ),
-                              if (rows.isEmpty)
-                                SliverToBoxAdapter(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(40),
-                                    child: Center(
-                                      child: Text(
-                                        s.noResults,
-                                        style: const TextStyle(
-                                          color: T.mutedOnNavy,
-                                          fontSize: 16,
+                                if (rows.isEmpty)
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(40),
+                                      child: Center(
+                                        child: Text(
+                                          s.noResults,
+                                          style: const TextStyle(
+                                            color: T.mutedOnNavy,
+                                            fontSize: 16,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              SliverList.builder(
-                                itemCount: rows.length + (rows.isEmpty ? 0 : 1),
-                                itemBuilder: (context, i) {
-                                  if (i == rows.length) {
-                                    // empty shelf below for depth
-                                    return const Padding(
-                                      padding: EdgeInsets.only(top: 70),
-                                      child: WoodPlank(),
+                                SliverList.builder(
+                                  itemCount:
+                                      rows.length + (rows.isEmpty ? 0 : 1),
+                                  itemBuilder: (context, i) {
+                                    if (i == rows.length) {
+                                      // empty shelf below for depth
+                                      return const Padding(
+                                        padding: EdgeInsets.only(top: 70),
+                                        child: WoodPlank(),
+                                      );
+                                    }
+                                    return Padding(
+                                      padding: EdgeInsets.only(
+                                        top: i == 0 ? 2 : 22,
+                                      ),
+                                      child: ShelfRow(
+                                        topReduction: i == 0 ? 28 : 0,
+                                        books: rows[i],
+                                        bookWidth: bookW,
+                                        bookHeight: bookH,
+                                        seed: i,
+                                        onTap: _open,
+                                        onLongPress: _bookMenu,
+                                      ),
                                     );
-                                  }
-                                  return Padding(
-                                    padding: EdgeInsets.only(
-                                      top: i == 0 ? 2 : 22,
-                                    ),
-                                    child: ShelfRow(
-                                      topReduction: i == 0 ? 28 : 0,
-                                      books: rows[i],
-                                      bookWidth: bookW,
-                                      bookHeight: bookH,
-                                      seed: i,
-                                      onTap: _open,
-                                      onLongPress: _bookMenu,
-                                    ),
-                                  );
-                                },
-                              ),
-                              const SliverToBoxAdapter(
-                                child: SizedBox(height: 120),
-                              ),
-                            ],
+                                  },
+                                ),
+                                const SliverToBoxAdapter(
+                                  child: SizedBox(height: 120),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     );
                   },
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height:
+                    168 +
+                    math.max(
+                      MediaQuery.paddingOf(context).top,
+                      MediaQuery.viewPaddingOf(context).top,
+                    ),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _scrollShade,
+                  builder: (context, shade, _) => IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            T.navy.withValues(alpha: .96 * shade),
+                            T.navy.withValues(alpha: .86 * shade),
+                            T.navy.withValues(alpha: 0),
+                          ],
+                          stops: const [0, .5, 1],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const Positioned.fill(child: LibraryLampGlow(foreground: true)),
@@ -523,170 +591,6 @@ class _WallTexture extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _OwlBadge extends StatelessWidget {
-  const _OwlBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1E3A34), Color(0xFF0F2220)],
-        ),
-        border: Border.all(
-          color: const Color(0xFF7ED6B5).withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7ED6B5).withValues(alpha: 0.18),
-            blurRadius: 16,
-          ),
-        ],
-      ),
-      child: const Center(child: Text('🦉', style: TextStyle(fontSize: 18))),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            color: selected ? T.sky : T.navyChip,
-            border: Border.all(color: selected ? T.sky : T.navyLine),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: T.sky.withValues(alpha: 0.35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              color: selected
-                  ? const Color(0xFF062033)
-                  : const Color(0xFFC3CDD8),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({required this.icon, required this.onTap, this.tooltip});
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      icon: Icon(icon, size: 18, color: const Color(0xFFC3CDD8)),
-      style: IconButton.styleFrom(
-        backgroundColor: T.navyChip,
-        minimumSize: const Size(32, 32),
-        maximumSize: const Size(32, 32),
-        fixedSize: const Size(32, 32),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
-        side: const BorderSide(color: T.navyLine),
-      ),
-    );
-  }
-}
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    super.key,
-    required this.controller,
-    required this.hint,
-    required this.onChanged,
-    required this.onClose,
-  });
-  final TextEditingController controller;
-  final String hint;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: T.navyChip,
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: T.navyLine),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 14),
-          const Icon(Icons.search_rounded, color: T.mutedOnNavy, size: 22),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              onChanged: onChanged,
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(color: T.textOnNavy, fontSize: 15),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(color: T.mutedOnNavy),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-          ),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-            onPressed: onClose,
-            icon: const Icon(Icons.close_rounded, color: T.mutedOnNavy),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Fab extends StatelessWidget {

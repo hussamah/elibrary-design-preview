@@ -74,24 +74,6 @@ class ShelfRow extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 26,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.45),
-                    Colors.black.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
           // Paint the plank first so books and their contact shadows sit on it.
           const Positioned(left: 0, right: 0, bottom: 0, child: WoodPlank()),
           Positioned(

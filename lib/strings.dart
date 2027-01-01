@@ -13,7 +13,15 @@ class S {
   String get more => ar ? 'المزيد' : 'More';
 
   String get myLibrary => ar ? 'مكتبتي' : 'My Library';
-  String booksCount(int n) => ar ? '$n كتاب' : '$n books';
+  String booksCount(int n) {
+    if (!ar) return n == 1 ? '1 book' : '$n books';
+    if (n == 1) return 'كتاب واحد';
+    if (n == 2) return 'كتابان';
+    final mod = n % 100;
+    if (mod >= 3 && mod <= 10) return '$n كتب';
+    if (mod >= 11) return '$n كتاباً';
+    return '$n كتاب';
+  }
 
   String get all => ar ? 'الكل' : 'All';
   String get readingNow => ar ? 'أقرأ حالياً' : 'Reading';

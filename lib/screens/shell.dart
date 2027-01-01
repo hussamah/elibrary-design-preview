@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../reader/reader_accent.dart';
+import '../widgets/library_search.dart';
 import 'library_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -66,14 +67,18 @@ class _ShellState extends State<Shell> {
                     opacity: _tab == 0 && state.libraryTopHidden ? 0 : 1,
                     child: Padding(
                       padding: EdgeInsetsDirectional.only(
-                        start: _tab == 0 ? 44 : 0,
-                        end: _tab == 0 ? 12 : 0,
+                        start: _tab == 0 ? 42 : 12,
+                        end: _tab == 0 ? 52 : 12,
                       ),
                       child: Center(
                         child: _TopNav(
                           index: _tab,
                           labels: [s.library, s.stats, s.more],
                           onChanged: (i) => setState(() => _tab = i),
+                          searchLabel: s.search,
+                          onSearch: _tab == 0
+                              ? () => showLibrarySearch(context)
+                              : null,
                         ),
                       ),
                     ),
@@ -96,12 +101,8 @@ class _ShellState extends State<Shell> {
                     ? (state.isAr ? 'إظهار الشريط العلوي' : 'Show top bar')
                     : (state.isAr ? 'إخفاء الشريط العلوي' : 'Hide top bar'),
                 child: Material(
-                  color: const Color(0xFF16202C).withValues(alpha: .72),
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: .10),
-                    ),
-                  ),
+                  color: const Color(0xFF182330).withValues(alpha: .55),
+                  shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: const ValueKey('library-top-toggle'),
@@ -117,7 +118,7 @@ class _ShellState extends State<Shell> {
                             ? Icons.keyboard_arrow_down_rounded
                             : Icons.keyboard_arrow_up_rounded,
                         size: 22,
-                        color: const Color(0xFFC3CDD8),
+                        color: const Color(0xFFB8AC98),
                         semanticLabel: state.libraryTopHidden
                             ? (state.isAr
                                   ? 'إظهار الشريط العلوي'
@@ -147,71 +148,61 @@ class _TopNav extends StatelessWidget {
     required this.index,
     required this.labels,
     required this.onChanged,
+    this.onSearch,
+    this.searchLabel,
   });
   final int index;
   final List<String> labels;
   final ValueChanged<int> onChanged;
+  final VoidCallback? onSearch;
+  final String? searchLabel;
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          constraints: BoxConstraints(maxWidth: w - 24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF16202C).withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < labels.length; i++)
-                Flexible(
-                  child: Semantics(
-                    button: true,
-                    selected: index == i,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        height: 38,
-                        constraints: const BoxConstraints(minWidth: 52),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: w < 380 ? 14 : 20,
-                        ),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(24),
-                          color: index == i
-                              ? const Color(0xFF2B3949)
-                              : Colors.transparent,
-                        ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Semantics(
+                  button: true,
+                  selected: index == i,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      height: 36,
+                      constraints: const BoxConstraints(minWidth: 40),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: w < 380 ? 9 : (w < 600 ? 14 : 22),
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        color: index == i
+                            ? const Color(0xFF2B3949)
+                            : const Color(0xFF182330).withValues(alpha: .42),
+                      ),
+                      child: Center(
+                        widthFactor: 1,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
                             labels[i],
                             maxLines: 1,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 13.5,
                               fontWeight: index == i
                                   ? FontWeight.w800
                                   : FontWeight.w600,
                               color: index == i
-                                  ? T.sky
+                                  ? const Color(0xFFF0CD91)
                                   : const Color(0xFFD5DCE4),
                             ),
                           ),
@@ -220,9 +211,34 @@ class _TopNav extends StatelessWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+          if (onSearch != null) ...[
+            const SizedBox(width: 4),
+            Tooltip(
+              message: searchLabel ?? '',
+              child: Material(
+                color: const Color(0xFF182330).withValues(alpha: .55),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('library-search-button'),
+                  onTap: onSearch,
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Icon(
+                      Icons.search_rounded,
+                      size: 19,
+                      color: const Color(0xFFD5C8B2),
+                      semanticLabel: searchLabel,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

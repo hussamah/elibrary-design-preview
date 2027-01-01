@@ -1910,10 +1910,11 @@ class _ReaderScreenState extends State<ReaderScreen>
   Widget _miniPlayer(ReadPalette p, bool ar) {
     final accent = ReaderAccent.of(context);
     final progress = (_audioSeconds.value / _audioDuration).clamp(0.0, 1.0);
-    final fg = ReaderAccent.on(accent);
+    final fg = p.isDark ? const Color(0xFF1B1B1D) : Colors.white;
     return Material(
       key: const ValueKey('reader-mini-player'),
-      color: accent,
+      color: (p.isDark ? const Color(0xFFE6E1D8) : const Color(0xFF2B2118))
+          .withValues(alpha: .94),
       elevation: 4,
       borderRadius: BorderRadius.circular(28),
       clipBehavior: Clip.antiAlias,
@@ -1964,8 +1965,8 @@ class _ReaderScreenState extends State<ReaderScreen>
                               child: CircularProgressIndicator(
                                 value: progress,
                                 strokeWidth: 2.3,
-                                color: fg,
-                                backgroundColor: fg.withValues(alpha: .25),
+                                color: accent,
+                                backgroundColor: fg.withValues(alpha: .2),
                               ),
                             ),
                             Icon(Icons.headphones_rounded, size: 13, color: fg),
