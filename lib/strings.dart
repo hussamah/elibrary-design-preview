@@ -55,6 +55,9 @@ class S {
   String get fontSize => ar ? 'حجم الخط' : 'Font size';
   String get speed => ar ? 'السرعة' : 'Speed';
 
+  String get startAudio => ar ? 'تشغيل الصوت' : 'Start audio';
+  String get stopAudio => ar ? 'إيقاف الصوت' : 'Stop audio';
+
   String get listenOnly => ar ? 'استماع فقط' : 'Listen only';
   String get sleepTimer => ar ? 'مؤقت النوم' : 'Sleep timer';
   String get repeatSentence => ar ? 'تكرار الجملة' : 'Repeat sentence';

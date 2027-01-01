@@ -19,14 +19,18 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends State<ReaderScreen> {
+class _ReaderScreenState extends State<ReaderScreen> with SingleTickerProviderStateMixin {
   final List<Block> blocks = sampleChapter();
   final _curlKey = GlobalKey<PageCurlViewState>();
 
   int pageIndex = 0;
-  bool playing = true;
+  bool playing = false;
+  bool audioActive = false; // audio session open, including a temporary pause
   double speed = 1.0;
-  int chunk = 2; // start a bit in so the highlight is visible
+  int chunk = 0;
+  (int, int)? _resizeAnchor;
+  late final AnimationController _playerAnim;
+  late final Animation<double> _playerSlide;
   Timer? _timer;
   bool editMode = false;
   bool showChrome = true;
@@ -46,8 +50,77 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _playerAnim = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+    _playerSlide = CurvedAnimation(parent: _playerAnim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    _playerAnim.addStatusListener((status) {
+      if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_playerAnim.isAnimating) _resizeAnchor = null;
+        });
+      }
+    });
     _reindex();
     _schedule();
+  }
+
+  void _captureAnchor() {
+    _resizeAnchor = null;
+    if (pages.isEmpty || pageIndex >= pages.length) return;
+    if (!_userBrowsing && _pageOfChunk(chunk) == pageIndex && chunk * 3 < _totalWords) {
+      _resizeAnchor = _locate(chunk * 3);
+      return;
+    }
+    final current = pages[pageIndex];
+    if (current.isNotEmpty) {
+      _resizeAnchor = (current.first.block, current.first.start);
+    }
+  }
+
+  void _startAudio() {
+    setState(() {
+      // Start from the page the reader is on if they moved away from the audio.
+      if (pages.isNotEmpty && pageIndex < pages.length && _pageOfChunk(chunk) != pageIndex) {
+        int? first;
+        for (var pi = pageIndex; pi < pages.length && first == null; pi++) {
+          for (final f in pages[pi]) {
+            final b = blocks[f.block];
+            if (b.isText && f.end > f.start) {
+              first = _global(f.block, f.start);
+              break;
+            }
+          }
+        }
+        if (first != null) chunk = first ~/ 3;
+      }
+      _userBrowsing = false;
+      _captureAnchor();
+      audioActive = true;
+      playing = true;
+      showChrome = true;
+      if (editMode) {
+        editMode = false;
+        selection = null;
+      }
+    });
+    _playerAnim.forward();
+    _schedule();
+  }
+
+  // Call inside setState.
+  void _stopState() {
+    if (!editMode) _captureAnchor();
+    audioActive = false;
+    playing = false;
+    listenOnly = false;
+    _timer?.cancel();
+    _playerAnim.reverse();
+  }
+
+  void _stopAudio() => setState(_stopState);
+
+  void _finishAfterEnd() {
+    _stopState();
+    chunk = 0;
   }
 
   void _reindex() {
@@ -78,13 +151,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _timer = Timer.periodic(Duration(milliseconds: ms), (_) {
       if (!mounted) return;
       setState(() {
+        if ((chunk + 1) * 3 >= _totalWords) {
+          _finishAfterEnd();
+          return;
+        }
         if (_userBrowsing && _pageOfChunk(chunk + 1) != _pageOfChunk(_chunkAtBrowse ?? chunk)) {
           _userBrowsing = false;
         }
         chunk++;
-        if (chunk * 3 >= _totalWords) {
-          chunk = 0;
-        }
       });
       _followPage();
     });
@@ -105,7 +179,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _followPage() {
-    if (editMode || _userBrowsing) return;
+    if (!audioActive || editMode || _userBrowsing) return;
     final p = _pageOfChunk(chunk);
     if (p != null && p != pageIndex) {
       if (p == pageIndex + 1) {
@@ -121,6 +195,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    (_playerSlide as CurvedAnimation).dispose();
+    _playerAnim.dispose();
     super.dispose();
   }
 
@@ -248,33 +324,31 @@ class _ReaderScreenState extends State<ReaderScreen> {
             kind: a == FmtAction.addAudio
                 ? BlockKind.audio
                 : a == FmtAction.addPicture
-                    ? BlockKind.image
-                    : BlockKind.task,
+                ? BlockKind.image
+                : BlockKind.task,
             audioLabel: a == FmtAction.addAudio
                 ? 'chapter1_clip.mp3 · 00:42'
                 : a == FmtAction.addTask
-                    ? 'Task: summarize this paragraph'
-                    : null,
+                ? 'Task: summarize this paragraph'
+                : null,
           );
           blocks.insert(at == null ? blocks.length : at + 1, insert);
           _reindex();
           selection = null;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(a == FmtAction.addPicture ? s.addPicture : (a == FmtAction.addAudio ? s.addAudio : s.addTask)),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(milliseconds: 900),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(a == FmtAction.addPicture ? s.addPicture : (a == FmtAction.addAudio ? s.addAudio : s.addTask)),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(milliseconds: 900),
+            ),
+          );
       }
     });
   }
 
   // ---------- sheets ----------
   void _displaySheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _DisplaySheet(),
-    );
+    showModalBottomSheet(context: context, backgroundColor: Colors.transparent, builder: (_) => const _DisplaySheet());
   }
 
   void _speedSheet() {
@@ -283,45 +357,47 @@ class _ReaderScreenState extends State<ReaderScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (_) => StatefulBuilder(builder: (context, setSheet) {
-        const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-        return Container(
-          margin: const EdgeInsets.all(10),
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
-          decoration: BoxDecoration(color: p.chrome, borderRadius: BorderRadius.circular(26)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(S.of(state).speed, style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final sp in speeds)
-                    ChoiceChip(
-                      label: Text('${sp}x', textDirection: TextDirection.ltr),
-                      selected: speed == sp,
-                      onSelected: (_) {
-                        setState(() => speed = sp);
-                        _schedule();
-                        setSheet(() {});
-                      },
-                      selectedColor: T.sky,
-                      labelStyle: TextStyle(
-                        color: speed == sp ? const Color(0xFF062033) : p.chromeText,
-                        fontWeight: FontWeight.w700,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setSheet) {
+          const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+          return Container(
+            margin: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 22),
+            decoration: BoxDecoration(color: p.chrome, borderRadius: BorderRadius.circular(26)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  S.of(state).speed,
+                  style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final sp in speeds)
+                      ChoiceChip(
+                        label: Text('${sp}x', textDirection: TextDirection.ltr),
+                        selected: speed == sp,
+                        onSelected: (_) {
+                          setState(() => speed = sp);
+                          _schedule();
+                          setSheet(() {});
+                        },
+                        selectedColor: T.sky,
+                        labelStyle: TextStyle(color: speed == sp ? const Color(0xFF062033) : p.chromeText, fontWeight: FontWeight.w700),
+                        backgroundColor: p.page,
+                        side: BorderSide(color: p.rule),
                       ),
-                      backgroundColor: p.page,
-                      side: BorderSide(color: p.rule),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        );
-      }),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -340,7 +416,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(s.contents, style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(
+              s.contents,
+              style: TextStyle(color: p.chromeText, fontSize: 17, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             for (final c in const [
               'I · Down the Rabbit-Hole',
@@ -352,9 +431,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(c,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(fontFamily: T.bookFont, color: p.chromeText, fontSize: 16)),
+                title: Text(
+                  c,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontFamily: T.bookFont, color: p.chromeText, fontSize: 16),
+                ),
                 trailing: c.startsWith('I ') ? Icon(Icons.play_circle_fill_rounded, color: T.sky) : null,
                 onTap: () => Navigator.pop(context),
               ),
@@ -375,163 +456,222 @@ class _ReaderScreenState extends State<ReaderScreen> {
       backgroundColor: palette.bg,
       body: Directionality(
         textDirection: Directionality.of(context),
-        child: LayoutBuilder(builder: (context, box) {
-          final wide = box.maxWidth >= 760;
-          final topPad = MediaQuery.paddingOf(context).top;
-          final bottomPad = MediaQuery.paddingOf(context).bottom;
-          final sideToolbar = editMode && wide;
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= 760;
+            final topPad = MediaQuery.paddingOf(context).top;
+            final bottomPad = MediaQuery.paddingOf(context).bottom;
+            final sideToolbar = editMode && wide;
 
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            color: palette.bg,
-            child: Column(
-              children: [
-                SizedBox(height: topPad),
-                _TopBar(
-                  palette: palette,
-                  title: widget.book.title,
-                  editMode: editMode,
-                  s: s,
-                  onBack: () {
-                    if (editMode) {
-                      setState(() {
-                        editMode = false;
-                        selection = null;
-                      });
-                    } else {
-                      Navigator.of(context).maybePop();
-                    }
-                  },
-                  onContents: _contentsSheet,
-                  onDisplay: _displaySheet,
-                  onEdit: () => setState(() {
-                    editMode = !editMode;
-                    selection = null;
-                    if (editMode) playing = false;
-                    _schedule();
-                  }),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            if (editMode && !sideToolbar)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-                                child: SizedBox(
-                                  height: (MediaQuery.sizeOf(context).height * 0.30).clamp(170.0, 250.0),
-                                  child: _toolbar(s, Axis.horizontal),
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              color: palette.bg,
+              child: Column(
+                children: [
+                  SizedBox(height: topPad),
+                  _TopBar(
+                    palette: palette,
+                    title: widget.book.title,
+                    editMode: editMode,
+                    s: s,
+                    onBack: () {
+                      if (editMode) {
+                        setState(() {
+                          editMode = false;
+                          selection = null;
+                        });
+                      } else {
+                        Navigator.of(context).maybePop();
+                      }
+                    },
+                    onContents: _contentsSheet,
+                    onDisplay: _displaySheet,
+                    audioPlaying: audioActive && playing,
+                    audioActive: audioActive,
+                    onAudio: () => audioActive ? _stopAudio() : _startAudio(),
+                    onEdit: () => setState(() {
+                      editMode = !editMode;
+                      selection = null;
+                      if (editMode && audioActive) _stopState();
+                      _schedule();
+                    }),
+                  ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              if (editMode && !sideToolbar)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                                  child: SizedBox(
+                                    height: (MediaQuery.sizeOf(context).height * 0.30).clamp(170.0, 250.0),
+                                    child: _toolbar(s, Axis.horizontal),
+                                  ),
                                 ),
-                              ),
-                            if (editMode)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Text(
-                                  selection == null ? s.selectHint : '',
-                                  style: TextStyle(color: palette.muted, fontSize: 12.5),
+                              if (editMode)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    selection == null ? s.selectHint : '',
+                                    style: TextStyle(color: palette.muted, fontSize: 12.5),
+                                  ),
                                 ),
-                              ),
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(wide ? 40 : 12, 6, wide ? 40 : 12, 6),
-                                child: Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 680),
-                                    child: LayoutBuilder(builder: (context, pb) {
-                                      final size = Size(pb.maxWidth, pb.maxHeight);
-                                      final metrics = ReaderMetrics(
-                                        pageSize: size,
-                                        fontSize: state.fontSize,
-                                        palette: palette,
-                                      );
-                                      pages = paginate(blocks, metrics);
-                                      if (pageIndex >= pages.length) pageIndex = pages.length - 1;
-                                      final ctx = ReaderPaintContext(
-                                        metrics: metrics,
-                                        palette: palette,
-                                        highlight: hl,
-                                        activeChunk: editMode ? null : chunk,
-                                        selection: editMode ? selection : null,
-                                        editMode: editMode,
-                                        globalWord: _global,
-                                        onWordTap: _onWordTap,
-                                        blocks: blocks,
-                                      );
-                                      final widgets = [
-                                        for (var pi = 0; pi < pages.length; pi++)
-                                          _PageSheet(
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(wide ? 40 : 12, 6, wide ? 40 : 12, 6),
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 680),
+                                      child: LayoutBuilder(
+                                        builder: (context, pb) {
+                                          final size = Size(pb.maxWidth, pb.maxHeight);
+                                          final metrics = ReaderMetrics(pageSize: size, fontSize: state.fontSize, palette: palette);
+                                          pages = paginate(blocks, metrics);
+                                          final anchor = _resizeAnchor;
+                                          if (anchor != null) {
+                                            for (var pi = 0; pi < pages.length; pi++) {
+                                              final hit = pages[pi].any(
+                                                (f) =>
+                                                    f.block == anchor.$1 &&
+                                                    (f.block >= blocks.length ||
+                                                        !blocks[f.block].isText ||
+                                                        (anchor.$2 >= f.start && anchor.$2 < f.end)),
+                                              );
+                                              if (hit) {
+                                                pageIndex = pi;
+                                                break;
+                                              }
+                                            }
+                                          }
+                                          if (pageIndex >= pages.length) pageIndex = pages.length - 1;
+                                          final ctx = ReaderPaintContext(
+                                            metrics: metrics,
                                             palette: palette,
-                                            fragments: pages[pi],
-                                            ctx: ctx,
+                                            highlight: hl,
+                                            activeChunk: (editMode || !audioActive) ? null : chunk,
+                                            selection: editMode ? selection : null,
+                                            editMode: editMode,
+                                            globalWord: _global,
+                                            onWordTap: _onWordTap,
                                             blocks: blocks,
-                                            pageNumber: pi + 1,
-                                            listenOnly: listenOnly && !editMode,
-                                          ),
-                                      ];
-                                      return PageCurlView(
-                                        key: _curlKey,
-                                        pages: widgets,
-                                        index: pageIndex,
-                                        backColor: palette.backPage,
-                                        enabled: !editMode,
-                                        onIndexChanged: (i) => setState(() {
-                                          pageIndex = i;
-                                          _userBrowsing = true;
-                                          _chunkAtBrowse = chunk;
-                                        }),
-                                        onTapCenter: () => setState(() => showChrome = !showChrome),
-                                      );
-                                    }),
+                                          );
+                                          final widgets = [
+                                            for (var pi = 0; pi < pages.length; pi++)
+                                              _PageSheet(
+                                                palette: palette,
+                                                fragments: pages[pi],
+                                                ctx: ctx,
+                                                blocks: blocks,
+                                                pageNumber: pi + 1,
+                                                listenOnly: listenOnly && !editMode,
+                                              ),
+                                          ];
+                                          return PageCurlView(
+                                            key: _curlKey,
+                                            pages: widgets,
+                                            index: pageIndex,
+                                            backColor: palette.backPage,
+                                            enabled: !editMode,
+                                            onIndexChanged: (i) => setState(() {
+                                              pageIndex = i;
+                                              _resizeAnchor = null;
+                                              _userBrowsing = true;
+                                              _chunkAtBrowse = chunk;
+                                            }),
+                                            onTapCenter: () {
+                                              setState(() {
+                                                _captureAnchor();
+                                                showChrome = !showChrome;
+                                                if (showChrome) {
+                                                  _playerAnim.forward();
+                                                } else {
+                                                  _playerAnim.reverse();
+                                                }
+                                              });
+                                            },
+                                          );
+                                        },
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      if (sideToolbar)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 6, 16, 12),
-                          child: SizedBox(width: 300, child: _toolbar(s, Axis.vertical)),
-                        ),
-                    ],
+                        if (sideToolbar)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 6, 16, 12),
+                            child: SizedBox(width: 300, child: _toolbar(s, Axis.vertical)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  child: (showChrome && !editMode)
-                      ? _Player(
-                          palette: palette,
-                          s: s,
-                          book: widget.book,
-                          playing: playing,
-                          speed: speed,
-                          progress: _totalWords == 0 ? 0 : ((chunk * 3) / _totalWords).clamp(0.0, 1.0),
-                          pageLabel: '${pageIndex + 1} / ${pages.length}',
-                          listenOnly: listenOnly,
-                          onPlay: () {
-                            setState(() => playing = !playing);
-                            _schedule();
-                          },
-                          onBack: () => setState(() => chunk = (chunk - 3).clamp(0, 1 << 30)),
-                          onForward: () => setState(() => chunk = chunk + 3),
-                          onSpeed: _speedSheet,
-                          onSeek: (v) {
-                            setState(() => chunk = ((v * _totalWords) / 3).floor());
-                            _followPage();
-                          },
-                          onListenOnly: () => setState(() => listenOnly = !listenOnly),
-                          bottomPad: bottomPad,
-                        )
-                      : SizedBox(height: bottomPad + (editMode ? 8 : 0)),
-                ),
-              ],
-            ),
-          );
-        }),
+                  AnimatedBuilder(
+                    animation: _playerSlide,
+                    builder: (context, _) {
+                      final t = _playerSlide.value;
+                      if (t == 0 && !(audioActive && (showChrome && !editMode))) {
+                        return SizedBox(width: double.infinity, height: bottomPad + (editMode ? 8 : 0));
+                      }
+                      return _bottomPlayer(palette, s, bottomPad, t);
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomPlayer(ReadPalette palette, S s, double bottomPad, double t) {
+    final visible = audioActive && showChrome && !editMode;
+    final player = _Player(
+      palette: palette,
+      s: s,
+      book: widget.book,
+      playing: playing,
+      speed: speed,
+      progress: _totalWords == 0 ? 0 : ((chunk * 3) / _totalWords).clamp(0.0, 1.0),
+      pageLabel: '${pageIndex + 1} / ${pages.length}',
+      listenOnly: listenOnly,
+      onPlay: () {
+        setState(() => playing = !playing);
+        _schedule();
+      },
+      onBack: () => setState(() => chunk = (chunk - 3).clamp(0, 1 << 30)),
+      onForward: () => setState(() {
+        if ((chunk + 3) * 3 >= _totalWords) {
+          _finishAfterEnd();
+        } else {
+          chunk = chunk + 3;
+        }
+      }),
+      onSpeed: _speedSheet,
+      onSeek: (v) {
+        setState(() => chunk = ((v * _totalWords) / 3).floor());
+        _followPage();
+      },
+      onListenOnly: () => setState(() => listenOnly = !listenOnly),
+      onClose: _stopAudio,
+      bottomPad: bottomPad,
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomPad * (1 - t)),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: ClipRect(
+          clipBehavior: t >= 1 ? Clip.none : Clip.hardEdge,
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: t,
+            child: SizedBox(width: double.infinity, child: player),
+          ),
+        ),
       ),
     );
   }
@@ -572,7 +712,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
       underline: selStyle?.underline ?? false,
       strike: selStyle?.strike ?? false,
       align: selBlock?.align,
-      list: switch (selBlock?.list) { ListKind.bullet => 1, ListKind.numbered => 2, _ => 0 },
+      list: switch (selBlock?.list) {
+        ListKind.bullet => 1,
+        ListKind.numbered => 2,
+        _ => 0,
+      },
     );
   }
 }
@@ -625,9 +769,7 @@ class _PageSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final f in fragments) FragmentView(fragment: f, ctx: ctx, number: _numberFor(f.block)),
-                      ],
+                      children: [for (final f in fragments) FragmentView(fragment: f, ctx: ctx, number: _numberFor(f.block))],
                     ),
                   ),
                 ),
@@ -641,7 +783,10 @@ class _PageSheet extends StatelessWidget {
                 children: [
                   Icon(Icons.headphones_rounded, size: 64, color: palette.muted),
                   const SizedBox(height: 10),
-                  Text('Listen only', style: TextStyle(color: palette.muted, fontFamily: T.bookFont, fontSize: 18)),
+                  Text(
+                    'Listen only',
+                    style: TextStyle(color: palette.muted, fontFamily: T.bookFont, fontSize: 18),
+                  ),
                 ],
               ),
             ),
@@ -669,6 +814,9 @@ class _TopBar extends StatelessWidget {
     required this.onContents,
     required this.onDisplay,
     required this.onEdit,
+    required this.onAudio,
+    required this.audioActive,
+    required this.audioPlaying,
   });
   final ReadPalette palette;
   final String title;
@@ -678,46 +826,96 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onContents;
   final VoidCallback onDisplay;
   final VoidCallback onEdit;
+  final VoidCallback onAudio;
+  final bool audioActive;
+  final bool audioPlaying;
 
   @override
   Widget build(BuildContext context) {
     final c = palette.text;
+    final compact = IconButton.styleFrom(
+      minimumSize: const Size(44, 44),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      fixedSize: const Size(44, 44),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
       child: Row(
         children: [
           IconButton(
+            style: compact,
             onPressed: onBack,
             tooltip: editMode ? s.editDone : null,
             icon: Icon(editMode ? Icons.check_rounded : Icons.arrow_back_rounded, color: editMode ? const Color(0xFF3DAA6D) : c),
           ),
           Expanded(
-            child: Text(
-              editMode ? s.editText : title.toUpperCase(),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textDirection: editMode ? null : TextDirection.ltr,
-              style: TextStyle(
-                color: c,
-                fontSize: 13.5,
-                letterSpacing: editMode ? 0 : 1.4,
-                fontWeight: FontWeight.w700,
-                fontFamily: editMode ? T.uiFont : T.latinUi,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                editMode ? s.editText : title.toUpperCase(),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: editMode ? null : TextDirection.ltr,
+                style: TextStyle(
+                  color: c,
+                  fontSize: 13.5,
+                  letterSpacing: editMode ? 0 : 1.4,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: editMode ? T.uiFont : T.latinUi,
+                ),
               ),
             ),
+            ),
           ),
-          IconButton(onPressed: onContents, tooltip: s.contents, icon: Icon(Icons.format_list_bulleted_rounded, color: c)),
           IconButton(
+            style: compact,
+            onPressed: onContents,
+            tooltip: s.contents,
+            icon: Icon(Icons.format_list_bulleted_rounded, color: c),
+          ),
+          IconButton(
+            style: compact,
             onPressed: onDisplay,
             tooltip: s.display,
-            icon: Text('Aa', style: TextStyle(color: c, fontFamily: T.bookFont, fontSize: 19, fontWeight: FontWeight.w600)),
+            icon: Text(
+              'Aa',
+              style: TextStyle(color: c, fontFamily: T.bookFont, fontSize: 19, fontWeight: FontWeight.w600),
+            ),
           ),
           IconButton(
+            style: compact,
             onPressed: onEdit,
             tooltip: s.editText,
             icon: Icon(editMode ? Icons.edit_off_rounded : Icons.edit_rounded, color: editMode ? T.amber : c),
           ),
+          if (!editMode)
+            IconButton(
+              key: const ValueKey('reader-audio-toggle'),
+              style: compact,
+              onPressed: onAudio,
+              tooltip: audioActive ? s.stopAudio : s.startAudio,
+              icon: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: audioPlaying ? (palette.isDark ? T.amber : const Color(0xFF2B2118)) : Colors.transparent,
+                  shape: BoxShape.circle,
+                  border: audioActive && !audioPlaying
+                      ? Border.all(color: palette.isDark ? T.amber : const Color(0xFF2B2118), width: 1.5)
+                      : null,
+                ),
+                child: Icon(
+                  audioPlaying ? Icons.headphones_rounded : Icons.headphones_outlined,
+                  size: 23,
+                  color: audioPlaying ? (palette.isDark ? const Color(0xFF1B1B1D) : Colors.white) : c,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -740,6 +938,7 @@ class _Player extends StatelessWidget {
     required this.onSpeed,
     required this.onSeek,
     required this.onListenOnly,
+    required this.onClose,
     required this.bottomPad,
   });
 
@@ -757,6 +956,7 @@ class _Player extends StatelessWidget {
   final VoidCallback onSpeed;
   final ValueChanged<double> onSeek;
   final VoidCallback onListenOnly;
+  final VoidCallback onClose;
   final double bottomPad;
 
   String _fmt(double seconds) {
@@ -782,7 +982,13 @@ class _Player extends StatelessWidget {
               color: p.chrome,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: p.rule),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.isDark ? 0.4 : 0.10), blurRadius: 22, offset: const Offset(0, 8))],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: p.isDark ? 0.4 : 0.10),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
             child: Directionality(
               textDirection: TextDirection.ltr,
@@ -807,9 +1013,31 @@ class _Player extends StatelessWidget {
                       ),
                       SizedBox(
                         width: 44,
-                        child: Text(pageLabel,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: p.muted, fontSize: 12, fontFamily: T.latinUi)),
+                        child: Text(
+                          pageLabel,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: p.muted, fontSize: 12, fontFamily: T.latinUi),
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('reader-audio-close'),
+                        onPressed: onClose,
+                        tooltip: s.stopAudio,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(40, 40),
+                          fixedSize: const Size(40, 40),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.rule),
+                          ),
+                          child: Icon(Icons.close_rounded, size: 18, color: p.chromeText),
+                        ),
                       ),
                     ],
                   ),
@@ -849,7 +1077,10 @@ class _Player extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_fmt(pos), style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi)),
+                        Text(
+                          _fmt(pos),
+                          style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
+                        ),
                         Flexible(
                           child: Text(
                             book.hasAudio ? 'MP3 · ${book.title}' : 'Supertonic 3 · ${book.title}',
@@ -857,7 +1088,10 @@ class _Player extends StatelessWidget {
                             style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
                           ),
                         ),
-                        Text('-' + _fmt(total - pos), style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi)),
+                        Text(
+                          '-' + _fmt(total - pos),
+                          style: TextStyle(color: p.muted, fontSize: 11.5, fontFamily: T.latinUi),
+                        ),
                       ],
                     ),
                   ),
@@ -890,8 +1124,10 @@ class _SpeedPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: palette.rule),
         ),
-        child: Text('${speed}x',
-            style: TextStyle(color: palette.chromeText, fontWeight: FontWeight.w700, fontSize: 12.5, fontFamily: T.latinUi)),
+        child: Text(
+          '${speed}x',
+          style: TextStyle(color: palette.chromeText, fontWeight: FontWeight.w700, fontSize: 12.5, fontFamily: T.latinUi),
+        ),
       ),
     );
   }
@@ -943,7 +1179,10 @@ class _DisplaySheet extends StatelessWidget {
               decoration: BoxDecoration(color: p.rule, borderRadius: BorderRadius.circular(2)),
             ),
           ),
-          Text(s.readingTheme, style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(
+            s.readingTheme,
+            style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -954,7 +1193,11 @@ class _DisplaySheet extends StatelessWidget {
                     child: _ThemeChoice(
                       theme: t,
                       selected: state.readTheme == t,
-                      label: switch (t) { ReadTheme.white => s.white, ReadTheme.sepia => s.sepia, ReadTheme.black => s.black },
+                      label: switch (t) {
+                        ReadTheme.white => s.white,
+                        ReadTheme.sepia => s.sepia,
+                        ReadTheme.black => s.black,
+                      },
                       labelColor: p.chromeText,
                       onTap: () => state.setReadTheme(t),
                     ),
@@ -963,7 +1206,10 @@ class _DisplaySheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
-          Text(s.highlightColor, style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(
+            s.highlightColor,
+            style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 12,
@@ -987,9 +1233,7 @@ class _DisplaySheet extends StatelessWidget {
                           width: state.highlightIndex == i ? 3 : 1,
                         ),
                       ),
-                      child: state.highlightIndex == i
-                          ? const Icon(Icons.check_rounded, color: Color(0xFF1E1A14), size: 22)
-                          : null,
+                      child: state.highlightIndex == i ? const Icon(Icons.check_rounded, color: Color(0xFF1E1A14), size: 22) : null,
                     ),
                   ),
                 ),
@@ -998,25 +1242,30 @@ class _DisplaySheet extends StatelessWidget {
           const SizedBox(height: 18),
           Row(
             children: [
-              Text(s.fontSize, style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15)),
+              Text(
+                s.fontSize,
+                style: TextStyle(color: p.chromeText, fontWeight: FontWeight.w800, fontSize: 15),
+              ),
               const Spacer(),
-              Text(state.fontSize.round().toString(), style: TextStyle(color: p.muted, fontFamily: T.latinUi)),
+              Text(
+                state.fontSize.round().toString(),
+                style: TextStyle(color: p.muted, fontFamily: T.latinUi),
+              ),
             ],
           ),
           Row(
             children: [
-              Text('A', style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 14)),
-              Expanded(
-                child: Slider(
-                  value: state.fontSize,
-                  min: 14,
-                  max: 30,
-                  divisions: 16,
-                  activeColor: T.skyDeep,
-                  onChanged: state.setFontSize,
-                ),
+              Text(
+                'A',
+                style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 14),
               ),
-              Text('A', style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 26)),
+              Expanded(
+                child: Slider(value: state.fontSize, min: 14, max: 30, divisions: 16, activeColor: T.skyDeep, onChanged: state.setFontSize),
+              ),
+              Text(
+                'A',
+                style: TextStyle(color: p.chromeText, fontFamily: T.bookFont, fontSize: 26),
+              ),
             ],
           ),
         ],
@@ -1026,13 +1275,7 @@ class _DisplaySheet extends StatelessWidget {
 }
 
 class _ThemeChoice extends StatelessWidget {
-  const _ThemeChoice({
-    required this.theme,
-    required this.selected,
-    required this.label,
-    required this.labelColor,
-    required this.onTap,
-  });
+  const _ThemeChoice({required this.theme, required this.selected, required this.label, required this.labelColor, required this.onTap});
   final ReadTheme theme;
   final bool selected;
   final String label;
@@ -1055,11 +1298,16 @@ class _ThemeChoice extends StatelessWidget {
               border: Border.all(color: selected ? T.skyDeep : rp.rule, width: selected ? 2.5 : 1),
             ),
             alignment: Alignment.center,
-            child: Text('Aa',
-                style: TextStyle(color: rp.text, fontFamily: T.bookFont, fontSize: 22, fontWeight: FontWeight.w600)),
+            child: Text(
+              'Aa',
+              style: TextStyle(color: rp.text, fontFamily: T.bookFont, fontSize: 22, fontWeight: FontWeight.w600),
+            ),
           ),
           const SizedBox(height: 6),
-          Text(label, style: TextStyle(color: labelColor, fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
+          Text(
+            label,
+            style: TextStyle(color: labelColor, fontWeight: selected ? FontWeight.w800 : FontWeight.w600),
+          ),
         ],
       ),
     );

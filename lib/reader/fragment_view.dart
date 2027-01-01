@@ -154,9 +154,13 @@ class _FragmentViewState extends State<FragmentView> {
       textDirection: TextDirection.ltr,
       child: Padding(
         padding: EdgeInsets.only(top: topPad, bottom: bottomPad, left: blockIndentPx(b)),
-        child: Text.rich(
-          TextSpan(children: spans),
-          textAlign: align,
+        // Match the plain text measurement used for pagination.
+        child: DefaultTextStyle(
+          style: base,
+          child: Text.rich(
+            TextSpan(children: spans),
+            textAlign: align,
+          ),
         ),
       ),
     );
