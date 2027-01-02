@@ -19,6 +19,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+  final ValueNotifier<double> _libraryScroll = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _libraryScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +39,10 @@ class _ShellState extends State<Shell> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
               child: switch (_tab) {
-                0 => const LibraryScreen(key: ValueKey('lib')),
+                0 => LibraryScreen(
+                  key: const ValueKey('lib'),
+                  scrollOffset: _libraryScroll,
+                ),
                 1 => _SimpleTab(
                   key: const ValueKey('stats'),
                   title: s.stats,
@@ -51,39 +61,65 @@ class _ShellState extends State<Shell> {
                 2,
             left: 0,
             right: 0,
-            child: IgnorePointer(
-              ignoring: _tab == 0 && state.libraryTopHidden,
-              child: ExcludeSemantics(
-                excluding: _tab == 0 && state.libraryTopHidden,
-                child: AnimatedSlide(
-                  duration: _duration(context),
-                  curve: Curves.easeInOutCubic,
-                  offset: _tab == 0 && state.libraryTopHidden
-                      ? const Offset(0, -1.6)
-                      : Offset.zero,
-                  child: AnimatedOpacity(
-                    duration: _duration(context),
-                    curve: Curves.easeInOutCubic,
-                    opacity: _tab == 0 && state.libraryTopHidden ? 0 : 1,
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: _tab == 0 ? 60 : 12,
-                        end: _tab == 0 ? 52 : 12,
-                      ),
-                      child: Center(
-                        child: _TopNav(
-                          index: _tab,
-                          labels: [s.library, s.stats, s.more],
-                          onChanged: (i) => setState(() => _tab = i),
-                          searchLabel: s.search,
-                          onSearch: _tab == 0
-                              ? () => showLibrarySearch(context)
-                              : null,
+            child: ClipRect(
+              clipper: const _LibraryNavClipper(),
+              clipBehavior: _tab == 0 ? Clip.hardEdge : Clip.none,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _libraryScroll,
+                child: IgnorePointer(
+                  ignoring: _tab == 0 && state.libraryTopHidden,
+                  child: ExcludeSemantics(
+                    excluding: _tab == 0 && state.libraryTopHidden,
+                    child: AnimatedSlide(
+                      duration: _duration(context),
+                      curve: Curves.easeInOutCubic,
+                      offset: _tab == 0 && state.libraryTopHidden
+                          ? const Offset(0, -1.6)
+                          : Offset.zero,
+                      child: AnimatedOpacity(
+                        duration: _duration(context),
+                        curve: Curves.easeInOutCubic,
+                        opacity: _tab == 0 && state.libraryTopHidden ? 0 : 1,
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            start: _tab == 0 ? 60 : 12,
+                            end: _tab == 0 ? 52 : 12,
+                          ),
+                          child: Center(
+                            child: _TopNav(
+                              index: _tab,
+                              labels: [s.library, s.stats, s.more],
+                              onChanged: (i) => setState(() {
+                                if (i != _tab) {
+                                  _tab = i;
+                                  _libraryScroll.value = 0;
+                                }
+                              }),
+                              searchLabel: s.search,
+                              onSearch: _tab == 0
+                                  ? () => showLibrarySearch(context)
+                                  : null,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
+                builder: (context, offset, child) {
+                  final dy = _tab == 0 ? offset : 0.0;
+                  final gone = dy >= 46;
+                  return IgnorePointer(
+                    ignoring: gone,
+                    child: ExcludeSemantics(
+                      excluding: gone,
+                      child: Transform.translate(
+                        offset: Offset(0, -dy),
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -136,6 +172,17 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
+}
+
+class _LibraryNavClipper extends CustomClipper<Rect> {
+  const _LibraryNavClipper();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, -2, size.width, size.height + 1000);
+
+  @override
+  bool shouldReclip(_LibraryNavClipper oldClipper) => false;
 }
 
 Duration _duration(BuildContext context) =>

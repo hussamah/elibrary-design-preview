@@ -21,7 +21,8 @@ import '../widgets/library_lamp.dart';
 import '../widgets/library_filters.dart';
 
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key});
+  const LibraryScreen({super.key, this.scrollOffset});
+  final ValueNotifier<double>? scrollOffset;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -44,6 +45,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   bool _onLibraryScroll(ScrollNotification n) {
     if (n.metrics.axis == Axis.vertical && n.depth == 0) {
       _scrollShade.value = (n.metrics.pixels / 80).clamp(0.0, 1.0);
+      widget.scrollOffset?.value = n.metrics.pixels;
     }
     return false;
   }
@@ -295,12 +297,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   SliverAppBar(
                                     primary: false,
                                     automaticallyImplyLeading: false,
-                                    floating: true,
-                                    snap:
-                                        !state.libraryTopHidden &&
-                                        !MediaQuery.disableAnimationsOf(
-                                          context,
-                                        ),
+                                    floating: false,
+                                    snap: false,
                                     pinned: false,
                                     elevation: 0,
                                     scrolledUnderElevation: 0,
